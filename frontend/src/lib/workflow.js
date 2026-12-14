@@ -223,6 +223,9 @@ export function isEditedByVerifier(record) {
   return Boolean(record?.approval?.verifierEdit);
 }
 
+export const VERIFIER_EDIT_BADGE_CLS =
+  "border-[#7c3aed]/25 bg-[#f3e8ff] text-[#7c3aed] dark:border-[#c4a7ff]/30 dark:bg-[#2e1852] dark:text-[#c4a7ff]";
+
 /**
  * Formats the Verifier edit indicator badge including date and time when present.
  */

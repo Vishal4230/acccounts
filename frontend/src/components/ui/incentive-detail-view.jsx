@@ -19,6 +19,7 @@ import {
   APPROVAL_STAGES,
   DAILY_INT_TYPE,
   PAYOUT_STATUS_ROLES,
+  VERIFIER_EDIT_BADGE_CLS,
   computeDailyIntShareReward,
   formatApprovalDateTime,
   formatNumericDate,
@@ -402,7 +403,7 @@ export function IncentiveDetailView({
         </span>
 
         {isEditedByVerifier(record) ? (
-          <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--fy-600)_32%,transparent)] bg-[var(--fy-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold leading-snug text-[var(--fy-text)]">
+          <span className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold leading-snug ${VERIFIER_EDIT_BADGE_CLS}`}>
             <Pencil className="size-3 shrink-0" strokeWidth={2} />
             <span>{formatVerifierEditBadge(record)}</span>
           </span>
@@ -953,7 +954,7 @@ export function IncentiveDetailView({
                             <span>{step.actorName}</span>
                             <span className="font-normal text-muted-foreground">({step.role})</span>
                             {step.key === "verifier" && isEditedByVerifier(record) ? (
-                              <span className="inline-flex items-center gap-1 rounded-md border border-[color-mix(in_srgb,var(--fy-600)_32%,transparent)] bg-[var(--fy-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--fy-text)]">
+                              <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold ${VERIFIER_EDIT_BADGE_CLS}`}>
                                 <Pencil className="size-2.5" strokeWidth={2.2} />
                                 Edited
                               </span>

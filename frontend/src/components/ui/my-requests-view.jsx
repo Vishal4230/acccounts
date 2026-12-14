@@ -42,6 +42,7 @@ import {
 import {
   APPROVAL_STAGES,
   PAYOUT_STATUS_ROLES,
+  VERIFIER_EDIT_BADGE_CLS,
   canUserActOnIncentive,
   computeDailyIntShareReward,
   formatApprovalDateTime,
@@ -247,7 +248,7 @@ export function IncentiveRequestDetailsModal({
                       {workflowLabel}
                     </span>
                     {isEditedByVerifier(record) ? (
-                      <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--fy-600)_32%,transparent)] bg-[var(--fy-soft)] px-2.5 py-1 text-[11px] font-semibold leading-snug text-[var(--fy-text)]">
+                      <span className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-snug ${VERIFIER_EDIT_BADGE_CLS}`}>
                         <Pencil className="size-3 shrink-0" />
                         <span>{formatVerifierEditBadge(record)}</span>
                       </span>
