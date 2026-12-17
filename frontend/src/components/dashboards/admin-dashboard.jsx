@@ -241,7 +241,7 @@ export function AdminDashboardView({
           items={filteredIncentives.slice(0, 6)}
           q={q}
           emptyTitle="No incentive records yet"
-          emptyDesc="Click New Incentive in the Incentive section to create and submit an allocation for verification."
+          emptyDesc="Click Add Client in the Add Client section to create and submit an allocation for verification."
           getBadge={getAdminStagePill}
           renderMeta={(item) =>
             `Recipient: ${item.recipient || "—"} · Partner: ${item.partner || "—"} · ${formatDisplayDate(item.disbursedDate)}`

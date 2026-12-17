@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import LoginPage from "@/components/login-page";
+// Temporarily commented out while starting without login
+// import LoginPage from "@/components/login-page";
 import { useTheme } from "@/components/theme-provider";
 import FernlyDashboard from "@/components/ui/fernly-project-dashboard";
+/*
 import {
   clearAccessToken,
   fetchCurrentUser,
@@ -9,17 +11,30 @@ import {
   logoutSession,
   setUnauthorizedHandler,
 } from "@/lib/api";
+*/
 import {
   evaluateRouteAccess,
-  getDashboardRouteForUser,
+  // getDashboardRouteForUser,
   normalizePathname,
 } from "@/lib/rbac";
-import { clearLegacyDemoStorage } from "@/lib/workflow";
-import { detachPushOnLogout, syncExistingPushSubscription } from "@/lib/push";
+// import { clearLegacyDemoStorage } from "@/lib/workflow";
+// import { detachPushOnLogout, syncExistingPushSubscription } from "@/lib/push";
 
 const settings = {
   accent: "#1d7347",
-  workspaceName: "CredFlow",
+  workspaceName: "Loan Management",
+};
+
+const BYPASS_LOGIN_USER = {
+  id: "local-admin",
+  name: "Admin",
+  empCode: "ADM001",
+  email: "admin@credflow.local",
+  role: "Admin",
+  tint: "#f4c9b4",
+  state: "done",
+  task: "Admin · ADM001",
+  isActive: true,
 };
 
 export default function Demo(props = {}) {
@@ -27,12 +42,14 @@ export default function Demo(props = {}) {
   const { resolvedTheme, setTheme } = useTheme();
   const [accent, setAccent] = useState(s.accent);
   const [workspaceName, setWorkspaceName] = useState(s.workspaceName);
-  const [activeUser, setActiveUser] = useState(null);
+  const [activeUser, setActiveUser] = useState(BYPASS_LOGIN_USER);
+  /*
   const [checkingSession, setCheckingSession] = useState(() =>
     Boolean(getStoredAccessToken())
   );
+  */
   const [pathname, setPathname] = useState(() => {
-    if (typeof window === "undefined") return "/login";
+    if (typeof window === "undefined") return "/";
     const params = new URLSearchParams(window.location.search);
     if (params.get("view") === "requests") return "/requests";
     return normalizePathname(window.location.pathname);
@@ -55,6 +72,7 @@ export default function Demo(props = {}) {
     setPathname(target);
   }, []);
 
+  /* Login & session checks temporarily commented out
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearAccessToken();
@@ -88,6 +106,7 @@ export default function Demo(props = {}) {
       cancelled = true;
     };
   }, []);
+  */
 
   const routeResolution = useMemo(() => {
     if (!activeUser) return null;
@@ -97,18 +116,22 @@ export default function Demo(props = {}) {
   const resolvedPathname = routeResolution?.redirectTo ?? pathname;
 
   useEffect(() => {
-    if (typeof window === "undefined" || checkingSession) return;
+    if (typeof window === "undefined") return;
+    /*
+    if (checkingSession) return;
     if (!activeUser) {
       if (normalizePathname(window.location.pathname) !== "/login") {
         window.history.replaceState({}, "", "/login");
       }
       return;
     }
+    */
     if (routeResolution?.redirectTo && normalizePathname(window.location.pathname) !== routeResolution.redirectTo) {
       window.history.replaceState({}, "", routeResolution.redirectTo);
     }
-  }, [activeUser, checkingSession, pathname, routeResolution]);
+  }, [pathname, routeResolution]);
 
+  /*
   useEffect(() => {
     if (!activeUser?.id) return;
     syncExistingPushSubscription();
@@ -128,9 +151,11 @@ export default function Demo(props = {}) {
     void detachPushOnLogout({ token }).catch(() => {});
     void logoutSession({ token, clearStorage: false }).catch(() => {});
   }, [navigate]);
+  */
 
   const dark = resolvedTheme === "dark";
 
+  /*
   if (checkingSession) {
     return (
       <div className="grid min-h-[100dvh] w-full place-items-center bg-background text-sm text-muted-foreground">
@@ -152,6 +177,7 @@ export default function Demo(props = {}) {
       </div>
     );
   }
+  */
 
   return (
     <div className="min-h-screen w-full bg-background">
@@ -169,7 +195,7 @@ export default function Demo(props = {}) {
           if (meta?.workspaceName) setWorkspaceName(meta.workspaceName);
           if (meta?.accent) setAccent(meta.accent);
         }}
-        onLogout={handleLogout}
+        // onLogout={handleLogout}
         onThemeChange={setTheme}
       />
     </div>

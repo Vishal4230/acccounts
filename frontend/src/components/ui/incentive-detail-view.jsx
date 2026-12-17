@@ -35,6 +35,8 @@ import {
   isEditedByVerifier,
 } from "@/lib/workflow";
 import { E_OUT, RiseTitle, cardV, fileV, viewV } from "@/components/ui/view-motion";
+import { LoanDetailView } from "@/components/ui/loan-detail-view";
+import { isLoanRecord } from "@/lib/loan-schedule";
 import {
   WorkflowNodeHoverTrigger,
   computeWorkflowStepTimestamps,
@@ -228,6 +230,7 @@ export function IncentiveDetailView({
   currentUser,
   initialTab = "allocations",
   onBack,
+  onEditSchedule,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [hasSwitchedTab, setHasSwitchedTab] = useState(false);
@@ -237,6 +240,16 @@ export function IncentiveDetailView({
     setPrevRecordKey(currentRecordKey);
     setActiveTab(initialTab);
     setHasSwitchedTab(false);
+  }
+
+  if (isLoanRecord(record)) {
+    return (
+      <LoanDetailView
+        record={record}
+        onBack={onBack}
+        onEditSchedule={onEditSchedule}
+      />
+    );
   }
 
   const allocs = Array.isArray(record?.allocations) ? record.allocations : [];

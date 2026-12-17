@@ -5,7 +5,6 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, } from "react";
 import { createPortal } from "react-dom";
 import { format } from "date-fns";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -13,39 +12,32 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TablePagination, TableRow, TABLE_PAGE_SIZE } from "@/components/ui/table";
 import { AnimatePresence, MotionConfig, motion, useAnimate, useReducedMotion, } from "motion/react";
-import { Award, BadgePlus, Bell, Building2, CalendarDays, Check, ClipboardList, Clock3, Download, Eye, EyeOff, FileSpreadsheet, IdCard, LayoutDashboard, Loader2, Lock, LogOut, Mail, Minus, Moon, Package, Pencil, Plus, Search, Send, Settings, ShieldCheck, Sun, Trash2, UserPlus, UserRound, Users, X, } from "lucide-react";
-import { CredFlowLogo } from "@/components/credflow-logo";
+import { ArrowRight, BadgePlus, Bell, Building2, CalendarDays, ChartNoAxesCombined, Check, ClipboardList, Clock3, Download, Eye, EyeOff, FileSpreadsheet, IdCard, Info, Landmark, LayoutDashboard, Loader2, Lock, LogOut, Mail, Minus, Moon, Package, Pencil, Plus, Search, Send, ShieldCheck, Sun, Trash2, UserPlus, UserRound, Users, Wallet, X, } from "lucide-react";
 import { RoleDashboardView } from "@/components/dashboards";
 import { ProtectedRoute } from "@/components/protected-route";
 import { RoleBadge } from "@/components/role-badge";
 import { IncentiveDetailView } from "@/components/ui/incentive-detail-view";
+import { RepaymentScheduleDialog } from "@/components/ui/repayment-schedule-dialog";
+import {
+  createUniqueLoanRecordId,
+  generateUniqueLoanId,
+  isLoanRecord,
+  loadStoredLoans,
+  mergeEditedSchedule,
+  saveStoredLoans,
+} from "@/lib/loan-schedule";
 import { COMPANIES, FySelect, INCENTIVE_TYPES, IncentiveFilterGroup, PortalContext, buildCompanyFilterOptions, buildIncentiveDropdownFilters, buildIncentiveTypeFilterOptions, buildMonthFilterOptions, buildUniqueTextFilterOptions, matchesIncentiveDropdownFilters, sortFilterOptionsAscending } from "@/components/ui/incentive-filters";
 import { IncentiveRequestDetailsModal, MyRequestsView } from "@/components/ui/my-requests-view";
 import { PushAlertsControl } from "@/components/ui/push-alerts-control";
 import { Toaster, normalizeToastPayload } from "@/components/ui/toast";
 import { E_INOUT, E_OUT, Highlight, Magnetic, RiseTitle, cardV, fileV, viewV } from "@/components/ui/view-motion";
 import { USER_ROLES, USER_ROLE_OPTIONS } from "@/lib/auth";
-import { createIncentiveRecord, createWorkspaceUser, deleteIncentiveRecord, deleteWorkspaceUser, dispatchScheduledIncentivesNow, exportIncentivesReportApi, fetchIncentivesList, fetchNotificationsList, fetchWorkspaceSettings, fetchWorkspaceUsers, markAllNotificationsReadApi, markNotificationReadApi, submitIncentiveDecision, updateIncentiveRecord, updateWorkspaceSettings, updateWorkspaceUser, verifierUpdateIncentiveAllocations } from "@/lib/api";
+import { createWorkspaceUser, deleteIncentiveRecord, deleteWorkspaceUser, dispatchScheduledIncentivesNow, exportIncentivesReportApi, fetchIncentivesList, fetchNotificationsList, fetchWorkspaceSettings, fetchWorkspaceUsers, markAllNotificationsReadApi, markNotificationReadApi, submitIncentiveDecision, updateIncentiveRecord, updateWorkspaceSettings, updateWorkspaceUser, verifierUpdateIncentiveAllocations } from "@/lib/api";
 import { syncAppUnreadBadge } from "@/lib/push";
 import { APP_SECTIONS, canAccessSection, evaluateRouteAccess, getDashboardRouteForUser, getPathForSection, getRoleNavGroups, getRolePermissions, normalizePathname } from "@/lib/rbac";
-import { APPROVAL_STAGES, DAILY_INT_TYPE, DEFAULT_ADMIN_SETTINGS, PAYOUT_STATUS_ROLES, VERIFIER_DISPATCH_MODES, VERIFIER_DISPATCH_OPTIONS, computeDailyIntShareReward, computeVerifierReleaseAt, countPendingActionsForUser, formatApprovalDateTime, formatNumericDate, formatRatePctValue, formatScheduledReleaseDate, getDailyIntTierRate, getIncentivesForUser, getIncentiveTypeBadgeClass, getStageMeta, isApprovedForRole, isNotificationForUser, isNotificationUnreadForUser, markNotificationsReadForUser } from "@/lib/workflow";
+import { APPROVAL_STAGES, DAILY_INT_TYPE, DEFAULT_ADMIN_SETTINGS, PAYOUT_STATUS_ROLES, VERIFIER_DISPATCH_MODES, VERIFIER_DISPATCH_OPTIONS, computeDailyIntShareReward, countPendingActionsForUser, formatApprovalDateTime, formatNumericDate, formatRatePctValue, formatScheduledReleaseDate, getDailyIntTierRate, getIncentivesForUser, getIncentiveTypeBadgeClass, getStageMeta, isApprovedForRole, isNotificationForUser, isNotificationUnreadForUser, markNotificationsReadForUser } from "@/lib/workflow";
 
 /* ------------------------------------------------------------------- data */
-
-const MONTHS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
 
 const TINTS = ["#f6c6c2", "#cdeccf", "#cfd6f7", "#f5dfb5", "#e5d3f5", "#c9ebf0"];
 
@@ -54,11 +46,12 @@ const NAV_GROUPS = [
         id: "menu",
         label: "Menu",
         items: [
-            { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-            { id: "incentive", label: "Incentive", icon: Award },
-            { id: "request", label: "My Requests", icon: ClipboardList },
-            { id: "users", label: "Users", icon: Users },
-            { id: "settings", label: "Settings", icon: Settings },
+            { id: APP_SECTIONS.DASHBOARD, label: "Dashboard", icon: LayoutDashboard },
+            { id: APP_SECTIONS.LOAN_MANAGEMENT, label: "Loan Management", icon: Users },
+            { id: APP_SECTIONS.DUE_TRACKER, label: "Due Tracker", icon: CalendarDays },
+            { id: APP_SECTIONS.COLLECTIONS, label: "Collections", icon: Wallet },
+            { id: APP_SECTIONS.REPORTS, label: "Reports", icon: ChartNoAxesCombined },
+            { id: APP_SECTIONS.REQUEST, label: "My Requests", icon: ClipboardList },
         ],
     },
 ];
@@ -114,6 +107,25 @@ function Card({ children, className = "", area, label, lift, as = "section" }) {
     return (<Comp variants={cardV} aria-label={label} whileHover={lift ? { y: -4, transition: { duration: 0.45, ease: E_OUT } } : undefined} style={area ? { gridArea: area } : undefined} className={`relative min-w-0 rounded-[20px] bg-card p-4 shadow-[var(--fy-shadow)] sm:p-[18px] 2xl:p-5 ${className}`}>
       {children}
     </Comp>);
+}
+
+function WorkspaceSectionShell({ id, title, sub, icon: Icon }) {
+    return (<>
+      <ViewHead title={title} sub={sub} id={id}/>
+      <Card label={title} className="border border-border/80 px-6 py-14 text-center">
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3">
+          <span className="grid size-12 place-items-center rounded-2xl bg-[var(--fy-soft)] text-[var(--fy-mark)]">
+            <Icon className="size-6" strokeWidth={1.85}/>
+          </span>
+          <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-foreground">
+            {title}
+          </h2>
+          <p className="text-[13.5px] leading-relaxed text-muted-foreground">
+            {sub}
+          </p>
+        </div>
+      </Card>
+    </>);
 }
 
 /* ---------------------------------------------------------- incentive view */
@@ -318,11 +330,10 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
     const isPartnerView = viewerRole === "Partner";
     const isAdminView = viewerRole === "Admin";
     const isFullFilterView = FULL_FILTER_ROLES.has(viewerRole);
-    const showPartnerColumn = !isPartnerView;
     const hasDropdownFilters = isPartnerView || isFullFilterView;
     const showAdminExport = canCreate && isAdminView;
     const hasActions = canEdit || canDelete;
-    const emptyColSpan = 9 + (showPartnerColumn ? 1 : 0) + (hasActions ? 1 : 0) + (showAdminExport ? 1 : 0);
+    const emptyColSpan = 9 + (hasActions ? 1 : 0) + (showAdminExport ? 1 : 0);
     const [companyFilter, setCompanyFilter] = useState([]);
     const [recipientFilter, setRecipientFilter] = useState([]);
     const [partnerFilter, setPartnerFilter] = useState([]);
@@ -354,6 +365,16 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
         declined: "bg-[var(--fy-rose-bg)] text-[var(--fy-rose)]",
     };
     const getDisplayStatusMeta = (item) => {
+        if (isLoanRecord(item)) {
+            const schedule = Array.isArray(item.schedule) ? item.schedule : [];
+            const totalPaid = schedule.reduce((sum, row) => sum + Number(row?.paidAmount || 0), 0);
+            const receivable = Number(item.receivableAmount || 0);
+            const isSettled = receivable > 0 && totalPaid >= receivable;
+            return {
+                label: isSettled ? "Settled" : "Active",
+                cls: stateCls.paid,
+            };
+        }
         if (!item?.approval) {
             if (item?.state === "scheduled") {
                 return { label: "Scheduled", cls: stateCls.scheduled };
@@ -478,7 +499,7 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
         }
         if (q) {
             const companies = (item.allocations ?? []).map((a) => a.company).join(" ");
-            const hay = `${item.recipient ?? ""} ${item.clientName ?? ""} ${item.partner ?? ""} ${item.incentiveType ?? ""} ${companies} ${getDisplayStatusMeta(item).label}`.toLowerCase();
+            const hay = `${item.loanId ?? ""} ${item.requestCode ?? ""} ${item.recipient ?? ""} ${item.clientName ?? ""} ${item.partner ?? ""} ${item.tenureMonths ? `${item.tenureMonths} months` : ""} ${item.incentiveType ?? ""} ${companies} ${getDisplayStatusMeta(item).label}`.toLowerCase();
             if (!hay.includes(q))
                 return false;
         }
@@ -680,17 +701,17 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
 
     const mobileCreateAction = canCreate ? (<Magnetic size="sm" className="fy-primary !px-3.5 !text-[12.5px]" onClick={() => onDialog("incentive")}>
         <Plus className="h-4 w-4"/>
-        New Incentive
+        Add Client
       </Magnetic>) : null;
 
     return (<>
-      <ViewHead title="Incentive" sub="Disbursed loan allocations, commission rates and staff rewards." id="fy-h-incentive" mobileAction={mobileCreateAction} hideChildrenOnMobile={canCreate && !inlineHeaderFilters}>
+      <ViewHead title="Loan Management" sub="Client loans, receivable totals, interest amounts, and monthly repayment schedules." id="fy-h-loan-management" mobileAction={mobileCreateAction} hideChildrenOnMobile={canCreate && !inlineHeaderFilters}>
         {inlineHeaderFilters || canCreate ? (<>
           {inlineHeaderFilters ? (<IncentiveFilterGroup ariaLabel={filterGroupAriaLabel} filters={dropdownFilters} showReset={hasActiveDropdownFilters} onReset={resetDropdownFilters} className="w-full 2xl:w-auto"/>) : null}
           {canCreate ? (<div className="flex w-full items-center gap-2.5 sm:w-auto">
               <Magnetic className="fy-primary w-full sm:w-auto" onClick={() => onDialog("incentive")}>
                 <Plus className="h-5 w-5"/>
-                New Incentive
+                Add Client
               </Magnetic>
               {showAdminExport ? <div className="hidden lg:block"><AdminExportMenu incentiveIds={exportIncentiveIds} selectedCount={exportSelectedCount} onExport={onExport}/></div> : null}
             </div>) : null}
@@ -735,17 +756,24 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
         </motion.div>
       ) : null}
 
-      <Card label="Incentive payouts" className="!p-0 flex flex-col overflow-hidden border border-border/80">
+      <Card label="Loan records" className="!p-0 flex flex-col overflow-hidden border border-border/80">
         {/* Mobile card list */}
         <div className="divide-y divide-border/70 md:hidden">
           {paged.map((item, idx) => {
             const rowNum = startIdx + idx + 1;
-            const recipientName = item.recipient || "Member";
+            const loanCode = item.loanId || item.requestCode || item.recipient || "—";
+            const clientDisplay = item.clientName || item.recipient || "Client";
+            const tenureDisplay = item.tenureMonths
+                ? `${item.tenureMonths} ${item.tenureMonths === 1 ? "Month" : "Months"}`
+                : item.partner || "—";
+            const loanAmountVal = Number(item.loanAmount ?? item.disbursedAmount ?? 0);
+            const receivableVal = Number(item.receivableAmount ?? 0);
+            const interestVal = Number(item.interestAmount ?? item.rewardAmount ?? 0);
             const isRowScheduled = isScheduledIncentive(item);
             const isRowSelectableMobile = showAdminExport || (canCreate && isRowScheduled);
             const isRowSelected = selectedIdSet.has(item.id);
             const statusMeta = getDisplayStatusMeta(item);
-            return (<div key={item.id} role="button" tabIndex={0} aria-label={`Open details for ${recipientName}, ${item.clientName || "client"}`} aria-pressed={isSelectMode && isRowSelectableMobile ? isRowSelected : undefined} {...getMobileLongPressProps(item, isRowScheduled)} onClick={() => handleMobileRowActivate(item, isRowScheduled)} onKeyDown={(e) => {
+            return (<div key={item.id} role="button" tabIndex={0} aria-label={`Open details for ${loanCode}, ${clientDisplay}`} aria-pressed={isSelectMode && isRowSelectableMobile ? isRowSelected : undefined} {...getMobileLongPressProps(item, isRowScheduled)} onClick={() => handleMobileRowActivate(item, isRowScheduled)} onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     handleMobileRowActivate(item, isRowScheduled);
@@ -762,7 +790,7 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
                       #{String(rowNum).padStart(2, "0")}
                     </span>
                     <span className="truncate text-[14.5px] font-semibold text-foreground">
-                      <Highlight text={item.clientName || recipientName} q={q}/>
+                      <Highlight text={clientDisplay} q={q}/>
                     </span>
                   </div>
                   <span className={`inline-flex flex-none items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.cls}`}>
@@ -772,38 +800,42 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
 
                 <div className="flex items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <span className="min-w-0 truncate text-[12px] font-medium text-foreground/90">
-                      <Highlight text={recipientName} q={q}/>
+                    <span className="min-w-0 truncate text-[12px] font-semibold tabular-nums text-foreground/90">
+                      <Highlight text={loanCode} q={q}/>
                     </span>
-                    <span className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium ${getIncentiveTypeBadgeClass(item.incentiveType || "Fresh - Own")}`}>
-                      <Highlight text={item.incentiveType || "Fresh - Own"} q={q}/>
+                    <span className="shrink-0 whitespace-nowrap rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/85">
+                      <Highlight text={tenureDisplay} q={q}/>
                     </span>
                   </div>
-                  <span className="shrink-0 tabular-nums">{formatDisplayDate(item.disbursedDate || "")}</span>
+                  <span className="shrink-0 tabular-nums">{formatDisplayDate(item.loanDate || item.disbursedDate || "")}</span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-muted/45 px-3 py-2">
-                  <div className={hasActions ? "grid min-w-0 flex-1 grid-cols-2 gap-3" : "flex min-w-0 flex-1 items-center justify-between gap-3"}>
+                  <div className="grid min-w-0 flex-1 grid-cols-3 gap-2">
                     <div className="min-w-0">
-                      <span className="block text-[10px] uppercase tracking-[0.04em] text-muted-foreground">Principal</span>
-                      <span className="block truncate text-[13px] font-medium tabular-nums text-foreground">{formatINR(item.disbursedAmount ?? 0)}</span>
+                      <span className="block truncate text-[10px] uppercase tracking-[0.04em] text-muted-foreground">Loan Amount</span>
+                      <span className="block truncate text-[12.5px] font-medium tabular-nums text-foreground">{formatINR(loanAmountVal)}</span>
                     </div>
-                    <div className={hasActions ? "min-w-0" : "min-w-0 text-right"}>
-                      <span className="block text-[10px] uppercase tracking-[0.04em] text-[var(--fy-text)]">Net Reward</span>
-                      <span className="block truncate text-[13.5px] font-semibold tabular-nums text-[var(--fy-text)]">{formatINR(item.rewardAmount ?? 0)}</span>
+                    <div className="min-w-0">
+                      <span className="block truncate text-[10px] uppercase tracking-[0.04em] text-muted-foreground">Receivable</span>
+                      <span className="block truncate text-[12.5px] font-medium tabular-nums text-foreground">{formatINR(receivableVal)}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block truncate text-[10px] uppercase tracking-[0.04em] text-[var(--fy-text)]">Interest</span>
+                      <span className="block truncate text-[12.5px] font-semibold tabular-nums text-[var(--fy-text)]">{formatINR(interestVal)}</span>
                     </div>
                   </div>
                   {hasActions ? (<div className="flex flex-none items-center gap-1">
                       {canEdit && isRowScheduled ? (<button type="button" onClick={(e) => {
                             e.stopPropagation();
                             onEdit?.(item);
-                        }} onKeyDown={(e) => e.stopPropagation()} aria-label={`Edit scheduled incentive for ${item.clientName || recipientName}`} className="fy-focus grid size-9 place-items-center rounded-lg border border-border/70 bg-card text-muted-foreground transition-colors hover:bg-[var(--fy-soft)] hover:text-[var(--fy-text)]">
+                        }} onKeyDown={(e) => e.stopPropagation()} aria-label={`Edit loan ${loanCode} for ${clientDisplay}`} className="fy-focus grid size-9 place-items-center rounded-lg border border-border/70 bg-card text-muted-foreground transition-colors hover:bg-[var(--fy-soft)] hover:text-[var(--fy-text)]">
                           <Pencil className="size-3.5" strokeWidth={1.9}/>
                         </button>) : null}
                       {canDelete ? (<button type="button" onClick={(e) => {
                             e.stopPropagation();
                             onDelete?.(item);
-                        }} onKeyDown={(e) => e.stopPropagation()} aria-label={`Delete incentive for ${item.clientName || recipientName}`} className="fy-focus grid size-9 place-items-center rounded-lg border border-border/70 bg-card text-muted-foreground transition-colors hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)]">
+                        }} onKeyDown={(e) => e.stopPropagation()} aria-label={`Delete loan ${loanCode} for ${clientDisplay}`} className="fy-focus grid size-9 place-items-center rounded-lg border border-border/70 bg-card text-muted-foreground transition-colors hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)]">
                           <Trash2 className="size-3.5" strokeWidth={1.9}/>
                         </button>) : null}
                     </div>) : null}
@@ -817,17 +849,17 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
                 </span>
                 <p className="text-sm font-medium text-foreground">
                   {q
-                    ? "No incentives match your search"
+                    ? "No loans match your search"
                     : hasActiveDropdownFilters
-                      ? "No incentives match selected filters"
-                      : "No incentives available"}
+                      ? "No loans match selected filters"
+                      : "No loan records yet"}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {q
                     ? "Try clearing or updating the search query above."
                     : hasActiveDropdownFilters
                       ? "Try changing or resetting the filters above."
-                      : "Incentives assigned to your account will appear here."}
+                      : "Click Add Client to create a new loan record."}
                 </p>
               </div>
             </div>) : null}
@@ -835,21 +867,20 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
 
         {/* Tablet & Monitor table */}
         <div className="hidden md:flex md:flex-1 md:flex-col">
-        <Table stable className={`${showPartnerColumn ? (showAdminExport ? "min-w-[1112px]" : "min-w-[1080px]") : (showAdminExport ? "min-w-[992px]" : "min-w-[960px]")} text-left`}>
+        <Table stable className={`${showAdminExport ? "min-w-[1040px]" : "min-w-[980px]"} text-left`}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {showAdminExport ? (<TableHead className="w-11 pl-6 pr-2">
-                  <TableSelectionCheckbox disabled={shown.length === 0} checked={allShownSelected} indeterminate={someShownSelected} onClick={toggleAllShown} label={allShownSelected ? "Deselect all incentives across all pages" : `Select all ${shown.length} incentives across all pages`} title={allShownSelected ? "Deselect all pages" : `Select all (${shown.length}) across all pages`}/>
+                  <TableSelectionCheckbox disabled={shown.length === 0} checked={allShownSelected} indeterminate={someShownSelected} onClick={toggleAllShown} label={allShownSelected ? "Deselect all loans across all pages" : `Select all ${shown.length} loans across all pages`} title={allShownSelected ? "Deselect all pages" : `Select all (${shown.length}) across all pages`}/>
                 </TableHead>) : null}
               <TableHead className={showAdminExport ? "w-14 pl-2 pr-4" : "w-16 pl-6 pr-4"}>#</TableHead>
-              <TableHead>Recipient</TableHead>
+              <TableHead>Loan ID</TableHead>
               <TableHead>Client Name</TableHead>
-              {showPartnerColumn ? <TableHead>Partner</TableHead> : null}
-              <TableHead>Disbursed Date</TableHead>
-              <TableHead>Incentive Type</TableHead>
-              <TableHead>Company</TableHead>
-              <TableHead className="text-right">Principal (₹)</TableHead>
-              <TableHead className="text-right">Net Reward</TableHead>
+              <TableHead>Loan Date</TableHead>
+              <TableHead>Tenure</TableHead>
+              <TableHead className="text-right">Loan Amount (₹)</TableHead>
+              <TableHead className="text-right">Receivable Amount (₹)</TableHead>
+              <TableHead className="text-right">Interest Amount</TableHead>
               <TableHead className={hasActions ? "text-center" : "pr-6 text-center"}>Status</TableHead>
               {hasActions ? <TableHead className="w-24 pr-6 text-right">Actions</TableHead> : null}
             </TableRow>
@@ -857,59 +888,44 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
           <TableBody>
             {paged.map((item, idx) => {
             const rowNum = startIdx + idx + 1;
-            const allocs = item.allocations ?? [];
-            const primaryCompany = allocs[0]?.company ?? "—";
-            const extraShares = Math.max(0, allocs.length - 1);
-            const recipientName = item.recipient || "Member";
+            const loanCode = item.loanId || item.requestCode || item.recipient || "—";
+            const clientDisplay = item.clientName || item.recipient || "—";
+            const tenureDisplay = item.tenureMonths
+                ? `${item.tenureMonths} ${item.tenureMonths === 1 ? "Month" : "Months"}`
+                : item.partner || "—";
+            const loanAmountVal = Number(item.loanAmount ?? item.disbursedAmount ?? 0);
+            const receivableVal = Number(item.receivableAmount ?? 0);
+            const interestVal = Number(item.interestAmount ?? item.rewardAmount ?? 0);
             const isRowScheduled = isScheduledIncentive(item);
             const isRowSelected = selectedIdSet.has(item.id);
             const statusMeta = getDisplayStatusMeta(item);
-            return (<TableRow key={item.id} tabIndex={0} role="button" aria-label={`Open details for ${recipientName}, ${item.clientName || "client"}`} aria-selected={showAdminExport ? isRowSelected : undefined} onClick={() => handleDesktopRowActivate(item)} onKeyDown={(e) => {
+            return (<TableRow key={item.id} tabIndex={0} role="button" aria-label={`Open details for ${loanCode}, ${clientDisplay}`} aria-selected={showAdminExport ? isRowSelected : undefined} onClick={() => handleDesktopRowActivate(item)} onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     handleDesktopRowActivate(item);
                 }
             }} className={`cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--fy-600)] ${isRowSelected ? "bg-[var(--fy-soft)]/55 hover:bg-[var(--fy-soft)]/70" : "hover:bg-muted/55 focus-visible:bg-muted/60"}`}>
                   {showAdminExport ? (<TableCell className="w-11 pl-6 pr-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                      <TableSelectionCheckbox checked={isRowSelected} onClick={() => toggleSelectedId(item.id)} label={`${isRowSelected ? "Deselect" : "Select"} row ${String(rowNum).padStart(2, "0")}, ${item.clientName || recipientName}`}/>
+                      <TableSelectionCheckbox checked={isRowSelected} onClick={() => toggleSelectedId(item.id)} label={`${isRowSelected ? "Deselect" : "Select"} row ${String(rowNum).padStart(2, "0")}, ${clientDisplay}`}/>
                     </TableCell>) : null}
                   <TableCell className={showAdminExport ? "pl-2 pr-4 text-[13px] tabular-nums text-muted-foreground" : "pl-6 pr-4 text-[13px] tabular-nums text-muted-foreground"}>
                     <span>{String(rowNum).padStart(2, "0")}</span>
                   </TableCell>
-                  <TableCell className="font-semibold text-foreground">
-                    <Highlight text={recipientName} q={q}/>
+                  <TableCell className="font-semibold tabular-nums text-foreground">
+                    <Highlight text={loanCode} q={q}/>
+                  </TableCell>
+                  <TableCell className="font-medium text-foreground/90">
+                    <Highlight text={clientDisplay} q={q}/>
+                  </TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">
+                    {formatDisplayDate(item.loanDate || item.disbursedDate || "")}
                   </TableCell>
                   <TableCell className="text-foreground/90">
-                    <Highlight text={item.clientName || "—"} q={q}/>
+                    <Highlight text={tenureDisplay} q={q}/>
                   </TableCell>
-                  {showPartnerColumn ? (<TableCell className="text-foreground/90">
-                    <Highlight text={item.partner || "—"} q={q}/>
-                  </TableCell>) : null}
-                  <TableCell className="text-muted-foreground">
-                    {formatDisplayDate(item.disbursedDate || "")}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <span className="text-foreground/90">
-                        <Highlight text={item.incentiveType || "Fresh - Own"} q={q}/>
-                      </span>
-                      {item.dailyIntMonth ? (<span className="text-[12px] text-muted-foreground">
-                          {item.dailyIntMonth}
-                        </span>) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-foreground/90">
-                        <Highlight text={primaryCompany} q={q}/>
-                      </span>
-                      {extraShares > 0 ? (<span title={allocs.map((a) => `${a.company}: ${formatINR(a.principal ?? 0)}`).join(", ")} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                          +{extraShares}
-                        </span>) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums text-foreground">{formatINR(item.disbursedAmount ?? 0)}</TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums text-[var(--fy-text)]">{formatINR(item.rewardAmount ?? 0)}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums text-foreground">{formatINR(loanAmountVal)}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums text-foreground">{formatINR(receivableVal)}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums text-[var(--fy-text)]">{formatINR(interestVal)}</TableCell>
                   <TableCell className={hasActions ? "text-center" : "pr-6 text-center"}>
                     <span className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-0.5 text-[11.5px] font-medium ${statusMeta.cls}`}>
                       {statusMeta.label}
@@ -920,13 +936,13 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
                         {canEdit && isRowScheduled ? (<button type="button" onClick={(e) => {
                             e.stopPropagation();
                             onEdit?.(item);
-                        }} onKeyDown={(e) => e.stopPropagation()} aria-label={`Edit scheduled incentive for ${item.clientName || recipientName}`} title="Edit scheduled incentive" className="fy-focus grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--fy-soft)] hover:text-[var(--fy-text)]">
+                        }} onKeyDown={(e) => e.stopPropagation()} aria-label={`Edit loan ${loanCode} for ${clientDisplay}`} title="Edit loan" className="fy-focus grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--fy-soft)] hover:text-[var(--fy-text)]">
                             <Pencil className="size-3.5" strokeWidth={1.9}/>
                           </button>) : null}
                         {canDelete ? (<button type="button" onClick={(e) => {
                             e.stopPropagation();
                             onDelete?.(item);
-                        }} onKeyDown={(e) => e.stopPropagation()} aria-label={`Delete incentive for ${item.clientName || recipientName}`} title="Delete incentive" className="fy-focus grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)]">
+                        }} onKeyDown={(e) => e.stopPropagation()} aria-label={`Delete loan ${loanCode} for ${clientDisplay}`} title="Delete loan" className="fy-focus grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)]">
                             <Trash2 className="size-3.5" strokeWidth={1.9}/>
                           </button>) : null}
                       </div>
@@ -941,17 +957,17 @@ function IncentiveView({ q, incentives, viewerRole = "Admin", canCreate = true, 
                     </span>
                     <p className="text-sm font-medium text-foreground">
                       {q
-                        ? "No incentives match your search"
+                        ? "No loans match your search"
                         : hasActiveDropdownFilters
-                          ? "No incentives match selected filters"
-                          : "No incentives available"}
+                          ? "No loans match selected filters"
+                          : "No loan records yet"}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {q
                         ? "Try clearing or updating the search query above."
                         : hasActiveDropdownFilters
                           ? "Try changing or resetting the filters above."
-                          : "Incentives assigned to your account will appear here."}
+                          : "Click Add Client to create a new loan record."}
                     </p>
                   </div>
                 </TableCell>
@@ -1417,21 +1433,7 @@ function IndianCurrencyInput({ value, onValueChange, ...props }) {
     return (<Input ref={inputRef} type="text" inputMode="decimal" value={value} onKeyDown={handleKeyDown} onChange={handleChange} {...props}/>);
 }
 
-const LEGACY_RECIPIENT_PREFIX = "__legacy_recipient__:";
-const LEGACY_PARTNER_PREFIX = "__legacy_partner__:";
 const OTHER_COMPANY_OPTION = "__other__";
-
-function findMatchedUserOptionValue(options, explicitId, fallbackName) {
-    if (explicitId && options.some((opt) => (typeof opt === "string" ? opt === explicitId : opt.id === explicitId)))
-        return explicitId;
-    const cleanName = String(fallbackName ?? "").trim().toLowerCase();
-    if (!cleanName)
-        return "";
-    const match = options.find((opt) =>
-        (typeof opt === "string" ? opt : opt.name ?? "").trim().toLowerCase() === cleanName
-    );
-    return match ? (typeof match === "string" ? match : match.id) : "";
-}
 
 const ALLOCATION_INPUT_CLASS = "w-full min-w-0 bg-transparent text-[13.5px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground/70";
 
@@ -1849,212 +1851,89 @@ function VerifierEditDialog({ record, onClose, onSave }) {
     </motion.div>);
 }
 
-function IncentiveRecordDialog({ today, people, recipients = [], partners = [], initialRecord = null, dispatchMode = VERIFIER_DISPATCH_MODES.IMMEDIATELY, dispatchDay = 1, onClose, onSave, }) {
-    const isEdit = Boolean(initialRecord);
-    const isScheduledEdit = initialRecord?.approval?.stage === APPROVAL_STAGES.VERIFIER_SCHEDULED;
+function IncentiveRecordDialog({ today, initialRecord = null, onClose, onSave, }) {
+    const isEdit = Boolean(initialRecord && !initialRecord.isDraft);
     const todayIso = iso(today);
-    const defaultMonth = MONTHS[today.getMonth()] ?? "December";
-    const legacyRecipient = useMemo(() => {
-        if (!initialRecord?.recipient)
-            return null;
-        const matched = findMatchedUserOptionValue(
-            recipients,
-            initialRecord?.recipientId ?? initialRecord?.approval?.recipientTarget?.id,
-            initialRecord.recipient
-        );
-        return matched ? null : { id: `${LEGACY_RECIPIENT_PREFIX}${initialRecord.recipient}`, name: initialRecord.recipient };
-    }, [recipients, initialRecord]);
-    const recipientOptions = useMemo(
-        () => (legacyRecipient ? [legacyRecipient, ...recipients] : recipients),
-        [legacyRecipient, recipients]
-    );
-    const legacyPartner = useMemo(() => {
-        if (!initialRecord?.partner)
-            return null;
-        const matched = findMatchedUserOptionValue(
-            partners,
-            initialRecord?.partnerId ?? initialRecord?.approval?.partnerTarget?.id,
-            initialRecord.partner
-        );
-        return matched ? null : { id: `${LEGACY_PARTNER_PREFIX}${initialRecord.partner}`, name: initialRecord.partner };
-    }, [partners, initialRecord]);
-    const partnerOptions = useMemo(
-        () => (legacyPartner ? [legacyPartner, ...partners] : partners),
-        [legacyPartner, partners]
-    );
-    const [recipientId, setRecipientId] = useState(() =>
-        findMatchedUserOptionValue(
-            recipients,
-            initialRecord?.recipientId ?? initialRecord?.approval?.recipientTarget?.id,
-            initialRecord?.recipient
-        ) || legacyRecipient?.id || ""
-    );
+    const initialLoanVal = initialRecord?.loanAmount ?? initialRecord?.disbursedAmount;
+    const initialReceivableVal = initialRecord?.receivableAmount;
     const [clientName, setClientName] = useState(initialRecord?.clientName ?? "");
-    const [disbursedDate, setDisbursedDate] = useState(initialRecord?.disbursedDate ?? todayIso);
-    const [incentiveType, setIncentiveType] = useState(initialRecord?.incentiveType ?? INCENTIVE_TYPES[0].label);
-    const [partnerId, setPartnerId] = useState(() =>
-        findMatchedUserOptionValue(
-            partners,
-            initialRecord?.partnerId ?? initialRecord?.approval?.partnerTarget?.id,
-            initialRecord?.partner
-        ) || legacyPartner?.id || ""
+    const [loanAmount, setLoanAmount] = useState(() =>
+        Number(initialLoanVal) > 0 ? formatIndianNumberInput(String(initialLoanVal)) : ""
     );
-    const [dailyIntMonth, setDailyIntMonth] = useState(initialRecord?.dailyIntMonth ?? defaultMonth);
-    const [allocations, setAllocations] = useState(() => mapRecordAllocationsToForm(initialRecord));
+    const [receivableAmount, setReceivableAmount] = useState(() =>
+        Number(initialReceivableVal) > 0 ? formatIndianNumberInput(String(initialReceivableVal)) : ""
+    );
+    const [loanDate, setLoanDate] = useState(initialRecord?.loanDate ?? initialRecord?.disbursedDate ?? todayIso);
+    const [tenureMonths, setTenureMonths] = useState(() =>
+        initialRecord?.tenureMonths ? String(initialRecord.tenureMonths) : ""
+    );
     const [error, setError] = useState(null);
     const boxRef = useRef(null);
-    const nextAllocId = useRef(allocations.length + 1);
-    const autoSelectedArdentAllocId = useRef(null);
     const id = useId();
 
     useModalFocusTrap(boxRef, onClose);
 
-    const isDailyInt = incentiveType === DAILY_INT_TYPE;
-    const isArdent = incentiveType === "Ardent";
-    const baseRatePct = INCENTIVE_TYPES.find((t) => t.label === incentiveType)?.rate ?? 0.05;
-
-    const { parsedAllocations, totalDisbursed, netReward, footerRateLabel, effectiveRatePct } = evaluateAllocationRows(
-        allocations,
-        incentiveType,
-        baseRatePct
-    );
-
-    const addAllocation = () => {
-        const num = nextAllocId.current++;
-        setAllocations((prev) => [
-            ...prev,
-            { id: `alloc-${Date.now()}-${num}`, company: "", isOtherCompany: false, principal: "", dailyInterest: "", noOfDays: "" },
-        ]);
-        setError(null);
-    };
-
-    const isLockedArdentAlloc = (alloc) => isArdent && alloc?.company === "ARDENT";
-
-    const removeAllocation = (allocId) => {
-        if (allocations.length <= 1)
-            return;
-        if (allocations.some((a) => a.id === allocId && isLockedArdentAlloc(a)))
-            return;
-        if (autoSelectedArdentAllocId.current === allocId)
-            autoSelectedArdentAllocId.current = null;
-        setAllocations((prev) => prev.filter((a) => a.id !== allocId));
-        setError(null);
-    };
-
-    const updateAllocation = (allocId, patch) => {
-        const hasCompanyPatch = Object.prototype.hasOwnProperty.call(patch, "company");
-        if (hasCompanyPatch && allocations.some((a) => a.id === allocId && isLockedArdentAlloc(a)))
-            return;
-        if (hasCompanyPatch && autoSelectedArdentAllocId.current === allocId)
-            autoSelectedArdentAllocId.current = null;
-        setAllocations((prev) => {
-            if (hasCompanyPatch && prev.some((a) => a.id === allocId && isLockedArdentAlloc(a)))
-                return prev;
-            if (patch.isOtherCompany === false && patch.company && prev.some((a) => a.id !== allocId && a.company === patch.company))
-                return prev;
-            return prev.map((a) => (a.id === allocId ? { ...a, ...patch } : a));
-        });
-        setError(null);
-    };
-
-    const handleCompanySelectChange = (allocId, selectedValue) => {
-        if (selectedValue === OTHER_COMPANY_OPTION) {
-            updateAllocation(allocId, { isOtherCompany: true, company: "" });
-            window.requestAnimationFrame(() => {
-                document.getElementById(`${id}-co-other-${allocId}`)?.focus();
-            });
-            return;
-        }
-        updateAllocation(allocId, { isOtherCompany: false, company: selectedValue });
-    };
-
-    const handleIncentiveTypeChange = (nextType) => {
-        setIncentiveType(nextType);
-        if (nextType === "Ardent") {
-            if (allocations.some((a) => a.company === "ARDENT")) {
-                autoSelectedArdentAllocId.current = null;
-            }
-            else {
-                const emptyIdx = allocations.findIndex((a) => !a.company);
-                const targetIdx = allocations.length === 1 || emptyIdx === -1 ? 0 : emptyIdx;
-                const targetAlloc = allocations[targetIdx];
-                if (targetAlloc) {
-                    autoSelectedArdentAllocId.current = targetAlloc.id;
-                    setAllocations((prev) => prev.map((a, idx) => (idx === targetIdx ? { ...a, company: "ARDENT", isOtherCompany: false } : a)));
-                }
-            }
-        }
-        else if (incentiveType === "Ardent" && autoSelectedArdentAllocId.current) {
-            const autoAllocId = autoSelectedArdentAllocId.current;
-            autoSelectedArdentAllocId.current = null;
-            setAllocations((prev) => prev.map((a) => (a.id === autoAllocId && a.company === "ARDENT" ? { ...a, company: "", isOtherCompany: false } : a)));
-        }
-        setError(null);
-    };
+    const parsedLoanAmount = parseIndianNumber(loanAmount);
+    const loanAmountNum = Number.isFinite(parsedLoanAmount) && parsedLoanAmount > 0 ? parsedLoanAmount : 0;
+    const parsedReceivable = parseIndianNumber(receivableAmount);
+    const receivableNum = Number.isFinite(parsedReceivable) && parsedReceivable > 0 ? parsedReceivable : 0;
+    const interestAmount = Math.max(0, Math.round((receivableNum - loanAmountNum) * 100) / 100);
+    const parsedTenure = Number.parseInt(String(tenureMonths || "").trim(), 10);
+    const hasValidTenure = Number.isFinite(parsedTenure) && parsedTenure >= 1;
+    const estimatedMonthlyDue = receivableNum > 0 && hasValidTenure
+        ? Math.round((receivableNum / parsedTenure) * 100) / 100
+        : null;
 
     const submitForm = () => {
-        const selectedRecipient = recipientOptions.find((u) => (typeof u === "string" ? u === recipientId : u.id === recipientId));
-        const cleanRecipient = (typeof selectedRecipient === "string" ? selectedRecipient : selectedRecipient?.name || "").trim();
         const cleanClient = formatLeadingCaps(clientName.trim().replace(/\s+/g, " "));
-        if (!cleanRecipient) {
-            setError(recipients.length === 0 ? "No User accounts added yet. Add a user with the User role in Users first." : "Select a recipient.");
-            return;
-        }
         if (!cleanClient) {
             setError("Enter the client name.");
             boxRef.current?.querySelector("[name=fy-client]")?.focus();
             return;
         }
-        if (!disbursedDate) {
-            setError("Choose a disbursed date.");
+        if (!(loanAmountNum > 0)) {
+            setError("Enter a valid loan amount.");
+            document.getElementById(`${id}-loan-amount`)?.focus();
             return;
         }
-        const selectedPartner = partnerOptions.find((u) => (typeof u === "string" ? u === partnerId : u.id === partnerId));
-        const cleanPartner = (typeof selectedPartner === "string" ? selectedPartner : selectedPartner?.name || "").trim();
-        if (!cleanPartner) {
-            setError(partners.length === 0 ? "No Partner users added yet. Add a user with the Partner role in Users first." : "Select a partner.");
+        if (!(receivableNum > 0)) {
+            setError("Enter a valid receivable amount.");
+            document.getElementById(`${id}-receivable-amount`)?.focus();
             return;
         }
-        if (isDailyInt && !dailyIntMonth) {
-            setError("Select a month for Daily Int.");
+        if (receivableNum < loanAmountNum) {
+            setError("Receivable amount must be at least the loan amount.");
+            document.getElementById(`${id}-receivable-amount`)?.focus();
             return;
         }
-        const allocResult = validateAllocationRows(parsedAllocations, { isDailyInt, id });
-        if (allocResult.error) {
-            setError(allocResult.error);
-            if (allocResult.focusTargetId) {
-                document.getElementById(allocResult.focusTargetId)?.focus();
-            }
+        if (!loanDate) {
+            setError("Choose a loan date.");
+            document.getElementById(`${id}-date`)?.focus();
             return;
         }
-
-        const resolvedRecipientId =
-            typeof selectedRecipient === "string" || selectedRecipient?.id?.startsWith(LEGACY_RECIPIENT_PREFIX)
-                ? null
-                : selectedRecipient?.id ?? null;
-        const resolvedPartnerId =
-            typeof selectedPartner === "string" || selectedPartner?.id?.startsWith(LEGACY_PARTNER_PREFIX)
-                ? null
-                : selectedPartner?.id ?? null;
-        const matched = people.find((p) => (resolvedRecipientId && p.id === resolvedRecipientId) || p.name.toLowerCase() === cleanRecipient.toLowerCase());
-        const tint = (typeof selectedRecipient === "object" ? selectedRecipient?.tint : null) ?? matched?.tint ?? TINTS[cleanRecipient.length % TINTS.length];
+        if (!hasValidTenure) {
+            setError("Enter loan tenure in months (at least 1).");
+            document.getElementById(`${id}-tenure`)?.focus();
+            return;
+        }
 
         onSave({
-            ...(initialRecord ? { id: initialRecord.id } : {}),
-            recipient: cleanRecipient.slice(0, 60),
-            ...(resolvedRecipientId ? { recipientId: resolvedRecipientId } : {}),
-            tint,
+            ...(isEdit && initialRecord ? { id: initialRecord.id, requestCode: initialRecord.requestCode } : {}),
             clientName: cleanClient.slice(0, 60),
-            partner: cleanPartner,
-            ...(resolvedPartnerId ? { partnerId: resolvedPartnerId } : {}),
-            disbursedDate,
-            incentiveType,
+            recipient: cleanClient.slice(0, 60),
+            partner: `${parsedTenure} ${parsedTenure === 1 ? "Month" : "Months"}`,
+            loanAmount: loanAmountNum,
+            receivableAmount: receivableNum,
+            interestAmount,
+            loanDate,
+            disbursedDate: loanDate,
+            tenureMonths: parsedTenure,
+            monthlyDue: estimatedMonthlyDue ?? 0,
+            incentiveType: "Monthly Due",
             state: initialRecord?.state ?? "pending",
-            ...(isDailyInt ? { dailyIntMonth } : {}),
-            ratePct: effectiveRatePct,
-            allocations: allocResult.allocations,
-            disbursedAmount: totalDisbursed,
-            rewardAmount: netReward,
+            disbursedAmount: loanAmountNum,
+            rewardAmount: interestAmount,
+            allocations: [{ company: "LOAN", principal: loanAmountNum, reward: interestAmount }],
         });
     };
 
@@ -2066,7 +1945,7 @@ function IncentiveRecordDialog({ today, people, recipients = [], partners = [], 
       <motion.form ref={boxRef} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} noValidate onSubmit={(e) => {
             e.preventDefault();
             submitForm();
-        }} initial={{ opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.16 } }} transition={{ duration: 0.28, ease: E_OUT }} className="relative flex max-h-[92dvh] w-full max-w-[700px] xl:max-w-[740px] flex-col overflow-hidden rounded-[22px] border border-border/90 bg-card text-foreground shadow-[0_28px_80px_-20px_rgb(10_18_13/0.42)]">
+        }} initial={{ opacity: 0, y: 14, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.16 } }} transition={{ duration: 0.28, ease: E_OUT }} className="relative flex max-h-[92dvh] w-full max-w-[600px] xl:max-w-[640px] flex-col overflow-hidden rounded-[22px] border border-border/90 bg-card text-foreground shadow-[0_28px_80px_-20px_rgb(10_18_13/0.42)]">
         {/* Ambient Header */}
         <div className="relative border-b border-border px-4 py-4 sm:px-6">
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[radial-gradient(85%_85%_at_18%_0%,color-mix(in_srgb,var(--fy-400)_16%,transparent),transparent_72%)]"/>
@@ -2077,12 +1956,12 @@ function IncentiveRecordDialog({ today, people, recipients = [], partners = [], 
               </span>
               <div className="min-w-0">
                 <h2 id={`${id}-title`} className="truncate text-[17px] font-semibold leading-tight tracking-[-0.025em] text-foreground sm:text-[18px] sm:leading-snug">
-                  {isEdit ? (isScheduledEdit ? "Edit Scheduled Incentive" : "Edit Incentive Record") : "New Incentive Record"}
+                  {isEdit ? "Edit Loan Record" : "New Loan Record"}
                 </h2>
-                <p className="mt-0.5 hidden text-[12.5px] text-muted-foreground sm:block sm:truncate">
+                <p className="mt-0.5 text-[12.5px] text-muted-foreground sm:truncate">
                   {isEdit
-                    ? "Update recipient, company allocations, and calculated staff incentive amounts."
-                    : "Record disbursed amounts and automatically calculate staff incentives."}
+                    ? "Update client details, loan amount, and monthly tenure."
+                    : "Add a loan and generate monthly dues."}
                 </p>
               </div>
             </div>
@@ -2094,56 +1973,41 @@ function IncentiveRecordDialog({ today, people, recipients = [], partners = [], 
 
         {/* Scrollable Body */}
         <div className="fy-scroll flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-          {/* Live Payout Summary Strip */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {/* Live Loan Summary Strip */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
             <div className="min-w-0 rounded-xl border border-border/80 bg-muted/40 px-3 py-2.5 sm:px-3.5">
-              <span className="block text-[10.5px] font-medium uppercase tracking-[0.04em] text-muted-foreground sm:text-[11px]">Total Disbursed</span>
-              <span className="mt-0.5 block truncate text-[15px] font-semibold tabular-nums tracking-[-0.02em] text-foreground sm:text-[17px]">
-                {formatINR(totalDisbursed)}
+              <span className="block truncate text-[10px] font-medium uppercase tracking-[0.04em] text-muted-foreground sm:text-[11px]">Loan Amount</span>
+              <span className="mt-0.5 block truncate text-[14px] font-semibold tabular-nums tracking-[-0.02em] text-foreground sm:text-[17px]">
+                {formatINR(loanAmountNum)}
               </span>
             </div>
             <div className="min-w-0 rounded-xl border border-border/80 bg-muted/40 px-3 py-2.5 sm:px-3.5">
-              <span className="block text-[10.5px] font-medium uppercase tracking-[0.04em] text-muted-foreground sm:text-[11px]">Applied Tier</span>
-              <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[14px] font-semibold tabular-nums text-foreground sm:text-[15px]">
-                <span>{footerRateLabel}</span>
-                <span className="text-[11.5px] font-normal text-muted-foreground sm:text-[12px]">
-                  · {allocations.length} {allocations.length === 1 ? "share" : "shares"}
-                </span>
+              <span className="block truncate text-[10px] font-medium uppercase tracking-[0.04em] text-muted-foreground sm:text-[11px]">Receivable</span>
+              <span className="mt-0.5 block truncate text-[14px] font-semibold tabular-nums tracking-[-0.02em] text-foreground sm:text-[17px]">
+                {formatINR(receivableNum)}
               </span>
             </div>
-            <div className="col-span-2 min-w-0 rounded-xl border border-[color-mix(in_srgb,var(--fy-600)_26%,transparent)] bg-[color-mix(in_srgb,var(--fy-soft)_72%,var(--card))] px-3.5 py-2.5 sm:col-span-1">
-              <span className="block text-[10.5px] font-medium uppercase tracking-[0.04em] text-[var(--fy-text)] sm:text-[11px]">Net Reward</span>
-              <span className="mt-0.5 block truncate text-[16px] font-semibold tabular-nums tracking-[-0.02em] text-[var(--fy-text)] sm:text-[17px]">
-                {formatINR(netReward)}
+            <div className="min-w-0 rounded-xl border border-[color-mix(in_srgb,var(--fy-600)_26%,transparent)] bg-[color-mix(in_srgb,var(--fy-soft)_72%,var(--card))] px-3 py-2.5 sm:px-3.5">
+              <span className="block truncate text-[10px] font-medium uppercase tracking-[0.04em] text-[var(--fy-text)] sm:text-[11px]">Interest Amount</span>
+              <span className="mt-0.5 block truncate text-[14px] font-semibold tabular-nums tracking-[-0.02em] text-[var(--fy-text)] sm:text-[17px]">
+                {formatINR(interestAmount)}
               </span>
             </div>
           </div>
 
-          {/* Section 1: Recipient Details */}
+          {/* Section 01: Client Details */}
           <section aria-labelledby={`${id}-s1`}>
             <div className="mb-3.5 flex items-center gap-2.5">
               <span className="inline-flex h-5 items-center rounded-md bg-[var(--fy-soft)] px-1.5 text-[11px] font-semibold tabular-nums text-[var(--fy-text)]">
                 01
               </span>
               <h3 id={`${id}-s1`} className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
-                Recipient &amp; Deal Details
+                Client Details
               </h3>
               <div aria-hidden="true" className="h-px flex-1 bg-border/80"/>
             </div>
 
-            <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
-              <div className="grid gap-1.5 sm:col-span-2">
-                <div className="flex min-h-5 items-center">
-                  <Label htmlFor={`${id}-recipient`} className="gap-1 text-[12.5px] font-medium text-foreground/85">
-                    Recipient <span className="text-[var(--fy-rose)]">*</span>
-                  </Label>
-                </div>
-                <FySelect id={`${id}-recipient`} value={recipientId} placeholder={recipients.length > 0 ? "Select Recipient..." : "No User accounts added"} emptyText="No User accounts added yet. Add a user with the User role in Users." onValueChange={(nextRecipient) => {
-            setRecipientId(nextRecipient);
-            setError(null);
-        }} leading={<UserRound className="size-4 flex-none text-muted-foreground/70" strokeWidth={1.75}/>} options={recipientOptions.map((r) => typeof r === "string" ? ({ value: r, label: r }) : ({ value: r.id, label: r.name }))}/>
-              </div>
-
+            <div className="grid gap-2">
               <div className="grid gap-1.5">
                 <div className="flex min-h-5 items-center">
                   <Label htmlFor={`${id}-client`} className="gap-1 text-[12.5px] font-medium text-foreground/85">
@@ -2152,77 +2016,101 @@ function IncentiveRecordDialog({ today, people, recipients = [], partners = [], 
                 </div>
                 <div className={fieldShell}>
                   <IdCard className="mr-2 size-4 flex-none text-muted-foreground/70" strokeWidth={1.75}/>
-                  <input id={`${id}-client`} name="fy-client" type="text" value={clientName} maxLength={60} placeholder="Client name" onChange={(e) => {
+                  <input id={`${id}-client`} name="fy-client" type="text" value={clientName} maxLength={60} placeholder="Enter client name" onChange={(e) => {
             handleLeadingCapsChange(e, setClientName);
             setError(null);
         }} className={innerInput}/>
+                </div>
+              </div>
+              <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+                <Info className="size-3.5 flex-none text-muted-foreground/80" strokeWidth={1.85}/>
+                <span>
+                  {isEdit && initialRecord?.requestCode
+                    ? `Loan ID: ${initialRecord.requestCode}`
+                    : "Loan ID will be generated automatically upon saving."}
+                </span>
+              </p>
+            </div>
+          </section>
+
+          {/* Section 02: Loan Details */}
+          <section aria-labelledby={`${id}-s2`}>
+            <div className="mb-3.5 flex items-center gap-2.5">
+              <span className="inline-flex h-5 items-center rounded-md bg-[var(--fy-soft)] px-1.5 text-[11px] font-semibold tabular-nums text-[var(--fy-text)]">
+                02
+              </span>
+              <h3 id={`${id}-s2`} className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+                Loan Details
+              </h3>
+              <div aria-hidden="true" className="h-px flex-1 bg-border/80"/>
+            </div>
+
+            <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <div className="flex min-h-5 items-center">
+                  <Label htmlFor={`${id}-loan-amount`} className="gap-1 text-[12.5px] font-medium text-foreground/85">
+                    Loan Amount (₹) <span className="text-[var(--fy-rose)]">*</span>
+                  </Label>
+                </div>
+                <div className="relative flex h-10 items-stretch overflow-hidden rounded-xl border border-input bg-card shadow-[0_1px_2px_0_rgb(19_26_21/0.04)] transition-[border-color,box-shadow] hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] focus-within:border-[var(--fy-600)] focus-within:ring-[3px] focus-within:ring-[color-mix(in_srgb,var(--fy-600)_15%,transparent)]">
+                  <span aria-hidden="true" className="flex select-none items-center border-r border-border bg-muted/45 px-3 text-[13px] font-semibold text-muted-foreground">
+                    ₹
+                  </span>
+                  <IndianCurrencyInput id={`${id}-loan-amount`} placeholder="0" value={loanAmount} onValueChange={(nextVal) => {
+            setLoanAmount(nextVal);
+            setError(null);
+        }} className="h-full border-0 bg-transparent px-3 text-[13.5px] font-semibold tabular-nums shadow-none focus-visible:ring-0 dark:bg-transparent"/>
+                </div>
+              </div>
+
+              <div className="grid gap-1.5">
+                <div className="flex min-h-5 items-center">
+                  <Label htmlFor={`${id}-receivable-amount`} className="gap-1 text-[12.5px] font-medium text-foreground/85">
+                    Receivable Amount (₹) <span className="text-[var(--fy-rose)]">*</span>
+                  </Label>
+                </div>
+                <div className="relative flex h-10 items-stretch overflow-hidden rounded-xl border border-input bg-card shadow-[0_1px_2px_0_rgb(19_26_21/0.04)] transition-[border-color,box-shadow] hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] focus-within:border-[var(--fy-600)] focus-within:ring-[3px] focus-within:ring-[color-mix(in_srgb,var(--fy-600)_15%,transparent)]">
+                  <span aria-hidden="true" className="flex select-none items-center border-r border-border bg-muted/45 px-3 text-[13px] font-semibold text-muted-foreground">
+                    ₹
+                  </span>
+                  <IndianCurrencyInput id={`${id}-receivable-amount`} placeholder="0" value={receivableAmount} onValueChange={(nextVal) => {
+            setReceivableAmount(nextVal);
+            setError(null);
+        }} className="h-full border-0 bg-transparent px-3 text-[13.5px] font-semibold tabular-nums shadow-none focus-visible:ring-0 dark:bg-transparent"/>
                 </div>
               </div>
 
               <div className="grid gap-1.5">
                 <div className="flex min-h-5 items-center justify-between gap-2">
                   <label htmlFor={`${id}-date`} className="text-[12.5px] font-medium text-foreground/85">
-                    Disbursed Date <span className="text-[var(--fy-rose)]">*</span>
+                    Loan Date <span className="text-[var(--fy-rose)]">*</span>
                   </label>
                   <button type="button" onClick={() => {
-            setDisbursedDate(todayIso);
+            setLoanDate(todayIso);
             setError(null);
         }} className="fy-focus inline-flex h-5 items-center rounded-md px-1.5 text-[11.5px] font-medium text-[var(--fy-text)] transition-colors hover:bg-[var(--fy-soft)]">
                     Set Today
                   </button>
                 </div>
-                <FyDatePicker id={`${id}-date`} value={disbursedDate} onChange={(nextDate) => {
-            setDisbursedDate(nextDate);
+                <FyDatePicker id={`${id}-date`} value={loanDate} onChange={(nextDate) => {
+            setLoanDate(nextDate);
             setError(null);
         }}/>
               </div>
 
               <div className="grid gap-1.5">
                 <div className="flex min-h-5 items-center">
-                  <Label htmlFor={`${id}-type`} className="gap-1 text-[12.5px] font-medium text-foreground/85">
-                    Incentive Type <span className="text-[var(--fy-rose)]">*</span>
+                  <Label htmlFor={`${id}-tenure`} className="gap-1 text-[12.5px] font-medium text-foreground/85">
+                    Tenure (Months) <span className="text-[var(--fy-rose)]">*</span>
                   </Label>
                 </div>
-                <FySelect id={`${id}-type`} value={incentiveType} onValueChange={handleIncentiveTypeChange} options={INCENTIVE_TYPES.map((t) => ({
-            value: t.label,
-            label: t.label,
-            dot: t.dot,
-        }))}/>
-              </div>
-
-              <div className="grid gap-1.5">
-                <div className="flex min-h-5 items-center">
-                  <Label htmlFor={`${id}-partner`} className="gap-1 text-[12.5px] font-medium text-foreground/85">
-                    Partner <span className="text-[var(--fy-rose)]">*</span>
-                  </Label>
-                </div>
-                <FySelect id={`${id}-partner`} value={partnerId} placeholder={partnerOptions.length > 0 ? "Select Partner..." : "No partner users added"} emptyText="No Partner users added yet. Add a user with the Partner role in Users." onValueChange={(nextPartner) => {
-            setPartnerId(nextPartner);
+                <Input id={`${id}-tenure`} type="number" min="1" step="1" inputMode="numeric" placeholder="e.g. 12" value={tenureMonths} onChange={(e) => {
+            setTenureMonths(e.target.value);
             setError(null);
-        }} leading={<Users className="size-4 flex-none text-muted-foreground/70" strokeWidth={1.75}/>} options={partnerOptions.map((p) => typeof p === "string" ? ({ value: p, label: p }) : ({ value: p.id, label: p.name }))}/>
+        }} className="h-10 rounded-xl border border-input bg-card px-3 text-[13.5px] font-medium tabular-nums shadow-[0_1px_2px_0_rgb(19_26_21/0.04)] hover:border-[color-mix(in_srgb,var(--foreground)_20%,var(--border))] focus-visible:border-[var(--fy-600)] focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_srgb,var(--fy-600)_15%,transparent)] dark:bg-card"/>
               </div>
-
-              <AnimatePresence initial={false}>
-                {isDailyInt ? (<motion.div key="daily-int-period" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18, ease: E_OUT }} className="grid gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor={`${id}-month`} className="gap-1 text-[12.5px] font-medium text-foreground/85">
-                        Month <span className="text-[var(--fy-rose)]">*</span>
-                      </Label>
-                      <Badge className="h-5 rounded-md border border-[color-mix(in_srgb,var(--fy-600)_25%,transparent)] bg-[var(--fy-soft)] px-2 text-[11px] font-semibold text-[var(--fy-text)]">
-                        Daily Int Period
-                      </Badge>
-                    </div>
-                    <FySelect id={`${id}-month`} value={dailyIntMonth} onValueChange={(m) => {
-                setDailyIntMonth(m);
-                setError(null);
-            }} leading={<CalendarDays className="size-4 flex-none text-[var(--fy-text)]" strokeWidth={1.85}/>} options={MONTHS.map((m) => ({ value: m, label: m }))}/>
-                  </motion.div>) : null}
-              </AnimatePresence>
             </div>
           </section>
-
-          {/* Section 2: Company Allocations */}
-          <CompanyAllocationsSection id={id} allocationsCount={allocations.length} parsedAllocations={parsedAllocations} isDailyInt={isDailyInt} isLockedArdentAlloc={isLockedArdentAlloc} showReward sectionNumber="02" onAdd={addAllocation} onRemove={removeAllocation} onUpdate={updateAllocation} onCompanySelectChange={handleCompanySelectChange}/>
 
           {error ? (<p role="alert" className="rounded-lg border border-[color-mix(in_srgb,var(--fy-rose)_28%,transparent)] bg-[var(--fy-rose-bg)] px-3 py-2 text-[12.5px] font-medium text-[var(--fy-rose)]">
               {error}
@@ -2230,25 +2118,23 @@ function IncentiveRecordDialog({ today, people, recipients = [], partners = [], 
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-4 py-3.5 sm:px-6">
-          {(!isEdit || isScheduledEdit) && dispatchMode !== VERIFIER_DISPATCH_MODES.IMMEDIATELY ? (() => {
-              const previewReleaseIso = computeVerifierReleaseAt(dispatchMode, disbursedDate || todayIso, dispatchDay);
-              const previewIsFuture = Boolean(previewReleaseIso && new Date(previewReleaseIso).getTime() > today.getTime());
-              return (<span className="inline-flex items-center gap-1 rounded-full bg-[#e0f2fe] px-2.5 py-0.5 text-[11px] font-medium text-[#0369a1] dark:bg-[#102d40] dark:text-[#7dd3fc]">
-                  <Clock3 className="size-3" strokeWidth={2}/>
-                  {previewIsFuture
-                      ? `Sends to Verifier ${formatScheduledReleaseDate(previewReleaseIso)}`
-                      : "Saved as Scheduled · Long press row to send immediately"}
-                </span>);
-          })() : null}
-
-          <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3.5 sm:px-6">
+          <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">
             <Button type="button" variant="outline" size="lg" onClick={onClose} className="h-10 flex-1 rounded-lg border-border bg-card px-4 text-[13.5px] font-medium text-foreground hover:bg-muted sm:h-9 sm:flex-none">
               Cancel
             </Button>
             <button type="submit" className="fy-primary fy-focus inline-flex h-10 flex-[1.3] items-center justify-center gap-1.5 rounded-lg px-4 text-[13.5px] font-medium shadow-[0_1px_2px_0_rgb(13_24_17/0.2)] transition-[filter,transform] active:translate-y-px sm:h-9 sm:flex-none">
-              <Check className="size-3.5" strokeWidth={2.2}/>
-              {initialRecord ? "Save Changes" : "Save"}
+              {isEdit ? (
+                <>
+                  <Check className="size-3.5" strokeWidth={2.2}/>
+                  Save Changes
+                </>
+              ) : (
+                <>
+                  Next
+                  <ArrowRight className="size-3.5" strokeWidth={2.2}/>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -2813,22 +2699,24 @@ function Sidebar({ view, onGo, workspaceName, onLogout, navGroups = NAV_GROUPS }
         lastY.current = y;
     }, [view, reduce, run, scope]);
 
-    return (<motion.aside aria-label="Primary" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7, ease: E_OUT }} className="fy-scroll hidden h-full w-[216px] flex-none flex-col overflow-y-auto overscroll-contain rounded-[26px] bg-muted pb-[18px] pt-[22px] lg:flex xl:w-[236px] 2xl:w-[252px]">
-      <div className="flex items-center gap-3 px-6">
-        <CredFlowLogo className="size-10 flex-none drop-shadow-[0_6px_14px_color-mix(in_srgb,var(--fy-950)_32%,transparent)]"/>
+    return (<motion.aside aria-label="Primary" initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7, ease: E_OUT }} className="fy-scroll hidden h-full w-[224px] flex-none flex-col overflow-y-auto overscroll-contain rounded-[26px] bg-muted pb-[18px] pt-[22px] lg:flex xl:w-[244px] 2xl:w-[260px]">
+      <div className="flex items-center gap-3 px-5">
+        <span className="fy-primary grid size-10 flex-none place-items-center rounded-[12px] shadow-[0_6px_14px_color-mix(in_srgb,var(--fy-950)_28%,transparent)]" aria-hidden="true">
+          <Landmark className="size-5 text-[#f2f8f4]" strokeWidth={1.9}/>
+        </span>
         <div className="min-w-0 leading-none">
-          <span className="block truncate text-[19px] font-bold tracking-[-0.03em] text-foreground">
+          <span className="block truncate text-[16px] font-bold tracking-[-0.03em] text-foreground xl:text-[17.5px]">
             {workspaceName}
           </span>
           <span className="mt-1 block truncate text-[11px] font-medium tracking-[0.015em] text-[var(--fy-faint)]">
-            Loan &amp; Incentive Portal
+            Accounts Workspace
           </span>
         </div>
       </div>
       <div className="relative mt-8">
         <span ref={scope} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-[1] h-10 w-[5px] origin-center rounded-r-md bg-[var(--fy-700)] opacity-0"/>
         {navGroups.map((g, gi) => (<nav key={g.id} aria-labelledby={`fy-nav-${g.id}`} className={gi ? "mt-5" : ""}>
-            <p id={`fy-nav-${g.id}`} className="px-7 pb-3 text-xs font-medium uppercase tracking-[0.06em] text-[var(--fy-faint)]">
+            <p id={`fy-nav-${g.id}`} className="px-6 pb-3 text-xs font-medium uppercase tracking-[0.06em] text-[var(--fy-faint)]">
               {g.label}
             </p>
             <ul className="grid gap-1 px-3">
@@ -2838,10 +2726,10 @@ function Sidebar({ view, onGo, workspaceName, onLogout, navGroups = NAV_GROUPS }
                 return (<li key={n.id}>
                     <button ref={(el) => {
                         refs.current[n.id] = el;
-                    }} type="button" aria-current={on ? "page" : undefined} onClick={() => onGo(n.id)} className={`group fy-focus-in relative flex w-full items-center gap-3.5 rounded-xl px-4 py-2.5 text-left text-base transition-[background-color,color] duration-200 ${on
+                    }} type="button" aria-current={on ? "page" : undefined} onClick={() => onGo(n.id)} className={`group fy-focus-in relative flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-[14.5px] transition-[background-color,color] duration-200 xl:text-[15.5px] ${on
                         ? "bg-[color-mix(in_srgb,var(--fy-600)_10%,transparent)] font-semibold text-foreground hover:bg-[color-mix(in_srgb,var(--fy-600)_16%,transparent)]"
                         : "text-muted-foreground hover:bg-[color-mix(in_srgb,var(--fy-600)_14%,transparent)] hover:text-[var(--fy-text)]"}`}>
-                      <Icon className={`h-[22px] w-[22px] flex-none transition-colors duration-200 ${on ? "text-[var(--fy-mark)]" : "group-hover:text-[var(--fy-mark)]"}`} strokeWidth={1.7}/>
+                      <Icon className={`h-[21px] w-[21px] flex-none transition-colors duration-200 ${on ? "text-[var(--fy-mark)]" : "group-hover:text-[var(--fy-mark)]"}`} strokeWidth={1.7}/>
                       {n.label}
                     </button>
                   </li>);
@@ -2861,7 +2749,7 @@ function Sidebar({ view, onGo, workspaceName, onLogout, navGroups = NAV_GROUPS }
 }
 
 function TabBar({ view, onGo, navItems = NAV }) {
-    const cell = (on) => `fy-focus-in relative flex h-[52px] w-full flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-semibold leading-none tracking-[-0.01em] transition-colors sm:h-14 sm:gap-1 sm:text-[12px] sm:tracking-normal ${on ? "text-[#f2f8f4]" : "text-muted-foreground hover:text-foreground"}`;
+    const cell = (on) => `fy-focus-in relative flex h-[52px] w-full flex-col items-center justify-center gap-0.5 rounded-full text-[9.5px] font-semibold leading-none tracking-[-0.01em] transition-colors sm:h-14 sm:gap-1 sm:text-[11.5px] sm:tracking-normal ${on ? "text-[#f2f8f4]" : "text-muted-foreground hover:text-foreground"}`;
     const pill = <motion.span layoutId="fy-tab-pill" className="fy-primary absolute inset-0 rounded-full" transition={{ type: "spring", bounce: 0, duration: 0.45 }}/>;
     const gridCls = navItems.length >= 5
         ? "max-w-[440px] sm:max-w-[520px] grid-cols-5"
@@ -2965,29 +2853,9 @@ function Tray({ notes, pendingCount, onOpen, onClose, onViewAll, bellRef, viewAl
 
 /* --------------------------------------------------------------- component */
 
-const collectUsersByRole = (usersList, targetRole) => {
-    const seenIds = new Set();
-    const list = [];
-    for (const u of usersList) {
-        if (u?.role !== targetRole)
-            continue;
-        const name = u.name?.trim();
-        if (!name || !u.id || seenIds.has(u.id))
-            continue;
-        seenIds.add(u.id);
-        list.push({
-            id: u.id,
-            name,
-            empCode: u.empCode || "",
-            tint: u.tint,
-        });
-    }
-    return list;
-};
-
 const mailFor = (name, ws) => `${slug((name || "").split(" ")[0] || "user")}@${slug(ws)}.app`;
 
-export default function FernlyDashboard({ accent: accentProp = "#1d7347", workspaceName = "CredFlow", userName = "Admin", theme: themeProp = "light", className = "", currentUser = null, users: usersProp, pathname: pathnameProp, onNavigate, onUsersChange, onCurrentUserUpdate, onSettingsMetaChange, onLogout, onThemeChange, }) {
+export default function FernlyDashboard({ accent: accentProp = "#1d7347", workspaceName = "Loan Management", userName = "Admin", theme: themeProp = "light", className = "", currentUser = null, users: usersProp, pathname: pathnameProp, onNavigate, onUsersChange, onCurrentUserUpdate, onSettingsMetaChange, onLogout, onThemeChange, }) {
     /* Props only set the starting look. Theme toggle still notifies parent. */
     const fallbackUser = useMemo(() => ({
         id: "workspace-user",
@@ -3063,8 +2931,10 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
     const nextRequestOpenKey = useRef(1);
     const [query, setQuery] = useState("");
     const [adminSettings, setAdminSettings] = useState(() => ({ ...DEFAULT_ADMIN_SETTINGS }));
-    const [incentives, setIncentives] = useState([]);
+    const [incentives, setIncentives] = useState(() => loadStoredLoans());
     const [dialog, setDialog] = useState(null);
+    const [pendingLoanDraft, setPendingLoanDraft] = useState(null);
+    const [scheduleDialogState, setScheduleDialogState] = useState(null);
     const [scheduledEditRecord, setScheduledEditRecord] = useState(null);
     const [verifierEditRecord, setVerifierEditRecord] = useState(null);
     const [toasts, setToasts] = useState([]);
@@ -3102,40 +2972,6 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
       };
     }, [accountMenuOpen]);
 
-    const people = useMemo(() => {
-        const seenNames = new Set();
-        const result = [];
-        const pushPerson = (id, name, tint) => {
-            const cleanName = String(name ?? "").trim();
-            if (!cleanName)
-                return;
-            const key = cleanName.toLowerCase();
-            if (seenNames.has(key))
-                return;
-            seenNames.add(key);
-            result.push({ id, name: cleanName, tint: tint ?? TINTS[result.length % TINTS.length] });
-        };
-        for (const u of workspaceUsers) {
-            if (u?.role === "User")
-                pushPerson(u.id, u.name, u.tint);
-        }
-        for (const u of workspaceUsers) {
-            pushPerson(u.id, u.name, u.tint);
-        }
-        return result;
-    }, [workspaceUsers]);
-    const sortUsersByName = (list) =>
-        [...list].sort((a, b) =>
-            a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
-        );
-    const recipientUsers = useMemo(
-        () => sortUsersByName(collectUsersByRole(workspaceUsers, "User")),
-        [workspaceUsers]
-    );
-    const partners = useMemo(
-        () => sortUsersByName(collectUsersByRole(workspaceUsers, "Partner")),
-        [workspaceUsers]
-    );
     const q = query.trim().toLowerCase();
     const permissions = useMemo(() => getRolePermissions(activeUser.role), [activeUser.role]);
     const isAdmin = permissions.isAdmin;
@@ -3145,7 +2981,12 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
     const canDeleteIncentive = permissions.canDeleteIncentive;
     const canManageUsers = permissions.canManageUsers;
     const canManageSettings = permissions.canManageSettings;
-    const canViewIncentives = canAccessSection(activeUser.role, APP_SECTIONS.INCENTIVE);
+    const loanSectionId = canAccessSection(activeUser.role, APP_SECTIONS.LOAN_MANAGEMENT)
+        ? APP_SECTIONS.LOAN_MANAGEMENT
+        : APP_SECTIONS.INCENTIVE;
+    const canViewIncentives =
+        canAccessSection(activeUser.role, APP_SECTIONS.LOAN_MANAGEMENT) ||
+        canAccessSection(activeUser.role, APP_SECTIONS.INCENTIVE);
     const canViewRequests = canAccessSection(activeUser.role, APP_SECTIONS.REQUEST);
     const navGroups = useMemo(() => getRoleNavGroups(NAV_GROUPS, activeUser.role), [activeUser.role]);
     const navItems = useMemo(() => navGroups.flatMap((g) => g.items), [navGroups]);
@@ -3222,6 +3063,11 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
     }, [fetchSnapshot, applyWorkspaceSnapshot, say]);
 
     useEffect(() => {
+        saveStoredLoans(incentives);
+    }, [incentives]);
+
+    /* Initial & background backend sync temporarily commented out while running without backend
+    useEffect(() => {
         let cancelled = false;
         fetchSnapshot()
             .then((snapshot) => {
@@ -3270,6 +3116,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
             document.removeEventListener("visibilitychange", onWake);
         };
     }, [nextScheduledReleaseMs, refreshWorkspaceData]);
+    */
 
     const pendingAppBadgeCount = useMemo(
         () => countPendingActionsForUser(activeIncentives, activeUser),
@@ -3285,9 +3132,9 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
             clearNotifications: prev > 0 && pendingAppBadgeCount === 0,
         });
         if (typeof document !== "undefined") {
-            document.title = "CredFlow";
+            document.title = workspaceName || "Loan Management";
         }
-    }, [pendingAppBadgeCount]);
+    }, [pendingAppBadgeCount, workspaceName]);
 
     useEffect(() => {
         if (typeof navigator === "undefined" || !("serviceWorker" in navigator))
@@ -3299,7 +3146,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
             }
             else if (type === "CREDFLOW_NOTIFICATION_CLICK") {
                 refreshWorkspaceData({ silent: true });
-                const targetSection = canViewRequests ? APP_SECTIONS.REQUEST : APP_SECTIONS.INCENTIVE;
+                const targetSection = canViewRequests ? APP_SECTIONS.REQUEST : loanSectionId;
                 if (canAccessSection(activeUser.role, targetSection)) {
                     setSelectedIncentiveId(null);
                     navigateToPath(getPathForSection(targetSection, activeUser));
@@ -3308,7 +3155,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
         };
         navigator.serviceWorker.addEventListener("message", onSwMessage);
         return () => navigator.serviceWorker.removeEventListener("message", onSwMessage);
-    }, [activeUser, canViewRequests, navigateToPath, refreshWorkspaceData]);
+    }, [activeUser, canViewRequests, loanSectionId, navigateToPath, refreshWorkspaceData]);
 
     const scrollBoardTop = () => {
         boardRef.current?.scrollTo({ top: 0 });
@@ -3323,11 +3170,11 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
             setSelectedIncentiveId(null);
             restoreIncentiveScrollRef.current =
                 normalizePathname(window.location.pathname) ===
-                getPathForSection(APP_SECTIONS.INCENTIVE, activeUser);
+                getPathForSection(loanSectionId, activeUser);
         };
         window.addEventListener("popstate", handlePopState);
         return () => window.removeEventListener("popstate", handlePopState);
-    }, [activeUser, selectedIncentiveId]);
+    }, [activeUser, selectedIncentiveId, loanSectionId]);
 
     useLayoutEffect(() => {
         if (selectedIncentiveId || !restoreIncentiveScrollRef.current)
@@ -3344,9 +3191,15 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
     }, [selectedIncentiveId]);
 
     const go = (sectionId) => {
+        const resolvedSectionId =
+            sectionId === APP_SECTIONS.INCENTIVE &&
+            !canAccessSection(activeUser.role, APP_SECTIONS.INCENTIVE) &&
+            canAccessSection(activeUser.role, APP_SECTIONS.LOAN_MANAGEMENT)
+                ? APP_SECTIONS.LOAN_MANAGEMENT
+                : sectionId;
         setTray(false);
         setRequestOpenTarget(null);
-        if (!canAccessSection(activeUser.role, sectionId)) {
+        if (!canAccessSection(activeUser.role, resolvedSectionId)) {
             say({
                 variant: "error",
                 title: "Access restricted",
@@ -3361,13 +3214,13 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
             const historyState = { ...window.history.state };
             delete historyState[INCENTIVE_DETAIL_HISTORY_KEY];
             window.history.replaceState(historyState, "", window.location.href);
-            if (sectionId === APP_SECTIONS.INCENTIVE)
+            if (resolvedSectionId === loanSectionId)
                 restoreIncentiveScrollRef.current = true;
         }
-        const targetPath = getPathForSection(sectionId, activeUser);
-        if (sectionId === APP_SECTIONS.INCENTIVE)
+        const targetPath = getPathForSection(resolvedSectionId, activeUser);
+        if (resolvedSectionId === loanSectionId)
             setSelectedIncentiveId(null);
-        if (sectionId === effectiveView && currentPathname === targetPath) {
+        if (resolvedSectionId === effectiveView && currentPathname === targetPath) {
             scrollBoardTop();
             return;
         }
@@ -3380,7 +3233,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
         if (!canViewIncentives)
             return;
         if (!selectedIncentiveId) {
-            const incentivePath = getPathForSection(APP_SECTIONS.INCENTIVE, activeUser);
+            const incentivePath = getPathForSection(loanSectionId, activeUser);
             const isIncentiveList = currentPathname === incentivePath;
             incentiveListScrollRef.current = {
                 boardTop: isIncentiveList ? boardRef.current?.scrollTop ?? 0 : 0,
@@ -3389,7 +3242,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
         }
         setSelectedIncentiveTab(initialTab);
         setSelectedIncentiveId(record.id);
-        const incentivePath = getPathForSection(APP_SECTIONS.INCENTIVE, activeUser);
+        const incentivePath = getPathForSection(loanSectionId, activeUser);
         if (currentPathname !== incentivePath)
             navigateToPath(incentivePath);
         if (!window.history.state?.[INCENTIVE_DETAIL_HISTORY_KEY]) {
@@ -3431,38 +3284,83 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
             say({
                 variant: "error",
                 title: "Permission required",
-                description: "Only Admin can create incentive records.",
+                description: "Only Admin can create loan records.",
             });
             return;
         }
-        try {
-            const created = await createIncentiveRecord(record);
+        const draft = {
+            ...record,
+            isDraft: true,
+        };
+        setPendingLoanDraft(draft);
+        setDialog(null);
+        setScheduleDialogState({
+            mode: "setup",
+            loan: {
+                ...draft,
+                id: "pending-loan",
+                schedule: [],
+            },
+        });
+    };
+
+    const saveLoanSchedule = (loanId, scheduleRows) => {
+        const mode = scheduleDialogState?.mode || "setup";
+
+        if (mode === "setup") {
+            const draft = pendingLoanDraft || scheduleDialogState?.loan;
+            if (!draft) {
+                setScheduleDialogState(null);
+                return;
+            }
+            const { isDraft: _discardDraft, ...cleanLoan } = draft;
+            const loanCode = generateUniqueLoanId(incentives);
+            const loanRecordId = createUniqueLoanRecordId(incentives);
+            const officialSchedule = mergeEditedSchedule([], scheduleRows, loanCode);
+            const created = {
+                ...cleanLoan,
+                id: loanRecordId,
+                recordType: "loan",
+                loanId: loanCode,
+                requestCode: loanCode,
+                recipient: loanCode,
+                allocations: [{ company: loanCode, principal: cleanLoan.loanAmount, reward: cleanLoan.interestAmount }],
+                schedule: officialSchedule,
+                paymentHistory: [],
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+            };
             setIncentives((prev) => [created, ...prev]);
-            const nextNotes = await fetchNotificationsList();
-            setNotes(nextNotes);
-            setDialog(null);
-            const scheduledDateLabel = formatScheduledReleaseDate(created.approval?.scheduledFor);
-            say(created.approval?.stage === APPROVAL_STAGES.VERIFIER_SCHEDULED
-                ? {
-                    variant: "info",
-                    title: "Incentive scheduled",
-                    description: scheduledDateLabel
-                        ? `Held and scheduled for Verifier on ${scheduledDateLabel}.`
-                        : "Saved as Scheduled. Long press to select and send immediately to Verifier.",
-                }
-                : {
-                    variant: "success",
-                    title: "Incentive submitted",
-                    description: "Sent to Verifier for review.",
-                });
-        }
-        catch (err) {
+            setPendingLoanDraft(null);
+            setScheduleDialogState(null);
             say({
-                variant: "error",
-                title: "Unable to save incentive",
-                description: err?.message || "Failed to save incentive to PostgreSQL.",
+                variant: "success",
+                title: "Loan saved",
+                description: `${loanCode} for ${created.clientName} saved with ${officialSchedule.length} monthly installments.`,
             });
+            return;
         }
+
+        const targetLoan = incentives.find((item) => item.id === loanId);
+        const loanCode = targetLoan?.loanId || targetLoan?.requestCode || "Loan";
+
+        setIncentives((prev) =>
+            prev.map((item) => {
+                if (item.id !== loanId)
+                    return item;
+                return {
+                    ...item,
+                    schedule: mergeEditedSchedule(item.schedule, scheduleRows, loanCode),
+                    updatedAt: new Date().toISOString(),
+                };
+            })
+        );
+        setScheduleDialogState(null);
+        say({
+            variant: "success",
+            title: "Schedule updated",
+            description: `Updated repayment schedule for ${loanCode}.`,
+        });
     };
 
     const applyIncentiveEdit = async (record) => {
@@ -3774,7 +3672,9 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
             return;
         }
         try {
-            await deleteIncentiveRecord(record.id);
+            if (!String(record.id).startsWith("loan-")) {
+                await deleteIncentiveRecord(record.id);
+            }
             setIncentives((list) => {
                 const base = list.every((x) => Array.isArray(x.allocations)) ? list : [];
                 return base.filter((item) => item.id !== record.id);
@@ -3785,8 +3685,8 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
             setDialog(null);
             say({
                 variant: "info",
-                title: "Incentive removed",
-                description: `${record.clientName || record.recipient || "Incentive"} was deleted from payouts.`,
+                title: "Record removed",
+                description: `${record.clientName || record.recipient || "Loan"} was deleted.`,
             });
         }
         catch (err) {
@@ -3851,10 +3751,12 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
           <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:gap-3 lg:min-h-0">
             <motion.header initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: E_OUT, delay: 0.08 }} className="relative z-30 flex items-center gap-1 min-[400px]:gap-1.5 rounded-[18px] bg-muted p-1.5 min-[400px]:p-2 sm:gap-3 sm:rounded-[26px] sm:px-4 sm:py-2.5">
               <span className="flex flex-none items-center gap-2 lg:hidden" title={workspaceName}>
-                <CredFlowLogo className="size-8 min-[400px]:size-9"/>
-                <span className="min-w-0 max-w-[72px] leading-none min-[400px]:max-w-[96px]">
+                <span className="fy-primary grid size-8 flex-none place-items-center rounded-[10px] min-[400px]:size-9" aria-hidden="true">
+                  <Landmark className="size-4 text-[#f2f8f4] min-[400px]:size-[18px]" strokeWidth={1.9}/>
+                </span>
+                <span className="min-w-0 max-w-[92px] leading-none min-[400px]:max-w-[120px]">
                   <span className="block truncate text-[11px] font-bold tracking-[-0.03em] text-foreground min-[400px]:text-[12px]">{workspaceName}</span>
-                  <span className="mt-1 hidden truncate text-[8px] font-medium text-[var(--fy-faint)] min-[400px]:block">Loan &amp; Incentive Portal</span>
+                  <span className="mt-1 hidden truncate text-[8px] font-medium text-[var(--fy-faint)] min-[400px]:block">Accounts Workspace</span>
                 </span>
               </span>
               <form role="search" className="relative min-w-0 flex-1 sm:max-w-[380px] 2xl:max-w-[440px]" onSubmit={(e) => e.preventDefault()}>
@@ -3865,7 +3767,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
                 <input ref={searchRef} id="fy-search" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => {
             if (e.key === "Escape")
                 setQuery("");
-        }} placeholder={effectiveView === "incentive" ? "Search incentives" : effectiveView === "request" ? "Search requests" : effectiveView === "users" ? "Search users" : effectiveView === "settings" ? "Search settings" : effectiveView === "dashboard" ? "Search dashboard" : "Search"} className="h-9 w-full rounded-full border-0 bg-card pl-8 pr-2.5 text-[13px] text-foreground outline-none placeholder:text-[var(--fy-faint)] focus-visible:shadow-[0_0_0_3px_var(--muted),0_0_0_5px_var(--fy-600)] min-[400px]:h-9.5 min-[400px]:pl-9 min-[400px]:pr-3 min-[400px]:text-[13.5px] sm:h-11 sm:pl-11 sm:pr-4 sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"/>
+        }} placeholder={effectiveView === "loan-management" || effectiveView === "incentive" ? "Search loans" : effectiveView === "due-tracker" ? "Search due tracker" : effectiveView === "collections" ? "Search collections" : effectiveView === "reports" ? "Search reports" : effectiveView === "request" ? "Search requests" : effectiveView === "users" ? "Search users" : effectiveView === "settings" ? "Search settings" : effectiveView === "dashboard" ? "Search dashboard" : "Search"} className="h-9 w-full rounded-full border-0 bg-card pl-8 pr-2.5 text-[13px] text-foreground outline-none placeholder:text-[var(--fy-faint)] focus-visible:shadow-[0_0_0_3px_var(--muted),0_0_0_5px_var(--fy-600)] min-[400px]:h-9.5 min-[400px]:pl-9 min-[400px]:pr-3 min-[400px]:text-[13.5px] sm:h-11 sm:pl-11 sm:pr-4 sm:text-[15px] [&::-webkit-search-cancel-button]:hidden"/>
               </form>
               <div className="ml-auto flex shrink-0 items-center gap-1 min-[400px]:gap-1.5 sm:gap-2.5">
                 <motion.button type="button" whileHover={{ y: -2 }} onClick={() => handleThemeChange(dark ? "light" : "dark")} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} className="fy-focus relative grid h-8.5 w-8.5 place-items-center overflow-hidden rounded-full bg-card min-[400px]:h-9.5 min-[400px]:w-9.5 sm:h-11 sm:w-11">
@@ -3885,12 +3787,12 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
                     </AnimatePresence>
                   </motion.button>
                   <AnimatePresence>
-                    {tray ? (<Tray notes={visibleNotes} pendingCount={pendingCount} bellRef={bellRef} viewAllLabel={canViewRequests ? "View All Requests" : canViewIncentives ? "View Incentives" : "Go to Dashboard"} onClose={() => setTray(false)} onViewAll={() => {
+                    {tray ? (<Tray notes={visibleNotes} pendingCount={pendingCount} bellRef={bellRef} viewAllLabel={canViewRequests ? "View All Requests" : canViewIncentives ? "View Loan Management" : "Go to Dashboard"} onClose={() => setTray(false)} onViewAll={() => {
                     const updated = markNotificationsReadForUser(notes, activeUser);
                     setNotes(updated);
                     markAllNotificationsReadApi().catch(() => {});
                     setTray(false);
-                    go(canViewRequests ? APP_SECTIONS.REQUEST : canViewIncentives ? APP_SECTIONS.INCENTIVE : APP_SECTIONS.DASHBOARD);
+                    go(canViewRequests ? APP_SECTIONS.REQUEST : canViewIncentives ? loanSectionId : APP_SECTIONS.DASHBOARD);
                 }} onOpen={async (n) => {
                     const updated = markNotificationsReadForUser(notes, activeUser, n.id);
                     setNotes(updated);
@@ -3917,7 +3819,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
                             openIncentiveDetail(target, "allocations");
                             return;
                         }
-                        go(APP_SECTIONS.INCENTIVE);
+                        go(loanSectionId);
                         return;
                     }
                     if (!isAdmin && canViewRequests && n.incentiveId) {
@@ -3930,7 +3832,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
                         openIncentiveDetail(target, n.initialTab || "status");
                         return;
                     }
-                    go(canViewRequests ? APP_SECTIONS.REQUEST : canViewIncentives ? APP_SECTIONS.INCENTIVE : APP_SECTIONS.DASHBOARD);
+                    go(canViewRequests ? APP_SECTIONS.REQUEST : canViewIncentives ? loanSectionId : APP_SECTIONS.DASHBOARD);
                 }}/>) : null}
                   </AnimatePresence>
                 </div>
@@ -3964,11 +3866,11 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
         }} layoutScroll aria-labelledby={effectiveView ? `fy-h-${effectiveView}` : undefined} className="fy-scroll min-w-0 flex-1 rounded-[22px] bg-muted px-2.5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-4 sm:rounded-[26px] sm:px-5 sm:pt-5 lg:min-h-0 lg:overflow-y-auto lg:pb-[18px] 2xl:px-[22px] 2xl:pb-[22px]">
               <ProtectedRoute user={activeUser} pathname={currentPathname} onGoSection={go}>
                 <AnimatePresence mode="wait">
-                  <motion.div key={effectiveView === "incentive" && selectedIncentive && !isAccounts ? `incentive-detail-${selectedIncentive.id}` : `${activeUser.role}-${effectiveView}`} variants={viewV} initial="hidden" animate="show" exit="exit" className="mx-auto w-full max-w-[1680px] lg:flex lg:min-h-full lg:flex-col">
-                    {effectiveView === "dashboard" ? (<RoleDashboardView q={q} incentives={activeIncentives} workspaceUsers={workspaceUsers} currentUser={activeUser} onGo={go} onDialog={setDialog} onOpenIncentive={(record) => openIncentiveDetail(record, "allocations")} onOpenRequest={openRequestFromDashboard}/>) : effectiveView === "incentive" && canViewIncentives ? (selectedIncentive && !isAccounts ? (<IncentiveDetailView key={`incentive-detail-${selectedIncentive.id}`} record={selectedIncentive} workspaceUsers={workspaceUsers} currentUser={activeUser} initialTab={selectedIncentiveTab} onBack={backToIncentiveList} onDecision={handleIncentiveDecision}/>) : (<>
+                  <motion.div key={(effectiveView === "loan-management" || effectiveView === "incentive") && selectedIncentive && !isAccounts ? `incentive-detail-${selectedIncentive.id}` : `${activeUser.role}-${effectiveView}`} variants={viewV} initial="hidden" animate="show" exit="exit" className="mx-auto w-full max-w-[1680px] lg:flex lg:min-h-full lg:flex-col">
+                    {effectiveView === "dashboard" ? (<RoleDashboardView q={q} incentives={activeIncentives} workspaceUsers={workspaceUsers} currentUser={activeUser} onGo={go} onDialog={setDialog} onOpenIncentive={(record) => openIncentiveDetail(record, "allocations")} onOpenRequest={openRequestFromDashboard}/>) : (effectiveView === "loan-management" || effectiveView === "incentive") && canViewIncentives ? (selectedIncentive && !isAccounts ? (<IncentiveDetailView key={`incentive-detail-${selectedIncentive.id}`} record={selectedIncentive} workspaceUsers={workspaceUsers} currentUser={activeUser} initialTab={selectedIncentiveTab} onBack={backToIncentiveList} onDecision={handleIncentiveDecision} onEditSchedule={(loan) => setScheduleDialogState({ mode: "edit", loan })}/>) : (<>
                           <IncentiveView q={q} incentives={visibleIncentives} viewerRole={activeUser.role} canCreate={canCreateIncentive} canEdit={canEditIncentive} canDelete={canDeleteIncentive} onDialog={setDialog} onView={openIncentiveDetail} onEdit={(record) => setDialog({ kind: "edit-incentive", record })} onDelete={(record) => setDialog({ kind: "delete-incentive", record })} onDispatchNow={dispatchScheduledNow} onExport={handleExportIncentives} accent={accentProp} dark={dark}/>
                           {isAccounts ? (<IncentiveRequestDetailsModal record={selectedIncentive} currentUser={activeUser} workspaceUsers={workspaceUsers} onClose={() => setSelectedIncentiveId(null)} onDecision={handleIncentiveDecision}/>) : null}
-                        </>)) : effectiveView === "request" && canViewRequests ? (<MyRequestsView q={q} incentives={activeIncentives} currentUser={activeUser} workspaceUsers={workspaceUsers} requestOpenTarget={requestOpenTarget} onEditScheduled={canManageSettings ? setScheduledEditRecord : undefined} onEditVerifier={activeUser?.role === "Verifier" ? setVerifierEditRecord : undefined} onDecision={handleIncentiveDecision}/>) : effectiveView === "users" && canManageUsers ? (<UsersView q={q} users={workspaceUsers} currentUserId={activeUser.id} onDialog={setDialog} onView={(user) => setDialog({ kind: "view-user", user })} onEdit={(user) => setDialog({ kind: "edit-user", user })} onDelete={(user) => setDialog({ kind: "delete-user", user })}/>) : effectiveView === "settings" && canManageSettings ? (<AdminSettingsView workspaceName={workspaceName} settings={adminSettings} onUpdateSettings={handleUpdateAdminSettings}/>) : null}
+                        </>)) : effectiveView === "due-tracker" ? (<WorkspaceSectionShell id="fy-h-due-tracker" title="Due Tracker" sub="Track upcoming and overdue loan installments." icon={CalendarDays}/>) : effectiveView === "collections" ? (<WorkspaceSectionShell id="fy-h-collections" title="Collections" sub="Record repayments and monitor daily collections." icon={Wallet}/>) : effectiveView === "reports" ? (<WorkspaceSectionShell id="fy-h-reports" title="Reports" sub="View portfolio summaries, collections, and overdue analytics." icon={ChartNoAxesCombined}/>) : effectiveView === "request" && canViewRequests ? (<MyRequestsView q={q} incentives={activeIncentives} currentUser={activeUser} workspaceUsers={workspaceUsers} requestOpenTarget={requestOpenTarget} onEditScheduled={canManageSettings ? setScheduledEditRecord : undefined} onEditVerifier={activeUser?.role === "Verifier" ? setVerifierEditRecord : undefined} onDecision={handleIncentiveDecision}/>) : effectiveView === "users" && canManageUsers ? (<UsersView q={q} users={workspaceUsers} currentUserId={activeUser.id} onDialog={setDialog} onView={(user) => setDialog({ kind: "view-user", user })} onEdit={(user) => setDialog({ kind: "edit-user", user })} onDelete={(user) => setDialog({ kind: "delete-user", user })}/>) : effectiveView === "settings" && canManageSettings ? (<AdminSettingsView workspaceName={workspaceName} settings={adminSettings} onUpdateSettings={handleUpdateAdminSettings}/>) : null}
                   </motion.div>
                 </AnimatePresence>
               </ProtectedRoute>
@@ -3986,20 +3888,36 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
               onClose={() => setVerifierEditRecord(null)}
               onSave={saveVerifierIncentiveEdit}
             />
+          ) : scheduleDialogState?.loan ? (
+            <RepaymentScheduleDialog
+              key={`schedule-${scheduleDialogState.mode}-${scheduleDialogState.loan.id}`}
+              loan={scheduleDialogState.loan}
+              mode={scheduleDialogState.mode}
+              onBack={
+                scheduleDialogState.mode === "setup"
+                  ? () => {
+                      setScheduleDialogState(null);
+                      setDialog("incentive");
+                    }
+                  : undefined
+              }
+              onClose={() => {
+                setScheduleDialogState(null);
+                if (scheduleDialogState.mode === "setup") {
+                  setPendingLoanDraft(null);
+                }
+              }}
+              onSave={saveLoanSchedule}
+            />
           ) : scheduledEditRecord && canManageSettings ? (
             <IncentiveRecordDialog
               key={`edit-scheduled-${scheduledEditRecord.id}`}
               today={today}
-              people={people}
-              recipients={recipientUsers}
-              partners={partners}
               initialRecord={scheduledEditRecord}
-              dispatchMode={scheduledEditRecord.approval?.dispatchMode || adminSettings.verifierDispatchMode}
-              dispatchDay={adminSettings.verifierDispatchDay}
               onClose={() => setScheduledEditRecord(null)}
               onSave={saveScheduledIncentiveEdit}
             />
-          ) : dialog === "incentive" && canCreateIncentive ? (<IncentiveRecordDialog key="incentive" today={today} people={people} recipients={recipientUsers} partners={partners} dispatchMode={adminSettings.verifierDispatchMode} dispatchDay={adminSettings.verifierDispatchDay} onClose={() => setDialog(null)} onSave={saveIncentive}/>) : dialog && typeof dialog === "object" && dialog.kind === "edit-incentive" && canEditIncentive && isScheduledIncentive(dialog.record) ? (<IncentiveRecordDialog key={`edit-incentive-${dialog.record.id}`} today={today} people={people} recipients={recipientUsers} partners={partners} initialRecord={dialog.record} dispatchMode={dialog.record.approval?.dispatchMode || adminSettings.verifierDispatchMode} dispatchDay={adminSettings.verifierDispatchDay} onClose={() => setDialog(null)} onSave={saveIncentiveEdit}/>) : dialog === "user" && canManageUsers ? (<AddUserDialog key="user" existingUsers={workspaceUsers} onClose={() => setDialog(null)} onSave={saveUser}/>) : dialog && typeof dialog === "object" && dialog.kind === "view-user" && canManageUsers ? (<UserDetailsDialog key={`view-user-${dialog.user.id}`} user={dialog.user} currentUserId={activeUser.id} incentives={activeIncentives} onClose={() => setDialog(null)} onEdit={(user) => setDialog({ kind: "edit-user", user })} onDelete={(user) => setDialog({ kind: "delete-user", user })}/>) : dialog && typeof dialog === "object" && dialog.kind === "edit-user" && canManageUsers ? (<AddUserDialog key={`edit-user-${dialog.user.id}`} existingUsers={workspaceUsers} initialUser={dialog.user} onClose={() => setDialog(null)} onSave={saveUser}/>) : dialog && typeof dialog === "object" && dialog.kind === "delete-user" && canManageUsers ? (<ConfirmDeleteDialog key={`delete-user-${dialog.user.id}`} title="Delete User" subject={dialog.user.name} detail="from workspace users?" confirmLabel="Delete User" onClose={() => setDialog(null)} onConfirm={() => deleteUser(dialog.user)}/>) : dialog && typeof dialog === "object" && dialog.kind === "delete-incentive" && canDeleteIncentive ? (<ConfirmDeleteDialog key={`delete-incentive-${dialog.record.id}`} title="Delete Incentive" subject={dialog.record.clientName || dialog.record.recipient || "this record"} detail="from incentive payouts?" confirmLabel="Delete Incentive" onClose={() => setDialog(null)} onConfirm={() => deleteIncentive(dialog.record)}/>) : null}
+          ) : dialog === "incentive" && canCreateIncentive ? (<IncentiveRecordDialog key="incentive" today={today} initialRecord={pendingLoanDraft} onClose={() => { setDialog(null); setPendingLoanDraft(null); }} onSave={saveIncentive}/>) : dialog && typeof dialog === "object" && dialog.kind === "edit-incentive" && canEditIncentive && isScheduledIncentive(dialog.record) ? (<IncentiveRecordDialog key={`edit-incentive-${dialog.record.id}`} today={today} initialRecord={dialog.record} onClose={() => setDialog(null)} onSave={saveIncentiveEdit}/>) : dialog === "user" && canManageUsers ? (<AddUserDialog key="user" existingUsers={workspaceUsers} onClose={() => setDialog(null)} onSave={saveUser}/>) : dialog && typeof dialog === "object" && dialog.kind === "view-user" && canManageUsers ? (<UserDetailsDialog key={`view-user-${dialog.user.id}`} user={dialog.user} currentUserId={activeUser.id} incentives={activeIncentives} onClose={() => setDialog(null)} onEdit={(user) => setDialog({ kind: "edit-user", user })} onDelete={(user) => setDialog({ kind: "delete-user", user })}/>) : dialog && typeof dialog === "object" && dialog.kind === "edit-user" && canManageUsers ? (<AddUserDialog key={`edit-user-${dialog.user.id}`} existingUsers={workspaceUsers} initialUser={dialog.user} onClose={() => setDialog(null)} onSave={saveUser}/>) : dialog && typeof dialog === "object" && dialog.kind === "delete-user" && canManageUsers ? (<ConfirmDeleteDialog key={`delete-user-${dialog.user.id}`} title="Delete User" subject={dialog.user.name} detail="from workspace users?" confirmLabel="Delete User" onClose={() => setDialog(null)} onConfirm={() => deleteUser(dialog.user)}/>) : dialog && typeof dialog === "object" && dialog.kind === "delete-incentive" && canDeleteIncentive ? (<ConfirmDeleteDialog key={`delete-incentive-${dialog.record.id}`} title="Delete Incentive" subject={dialog.record.clientName || dialog.record.recipient || "this record"} detail="from incentive payouts?" confirmLabel="Delete Incentive" onClose={() => setDialog(null)} onConfirm={() => deleteIncentive(dialog.record)}/>) : null}
         </AnimatePresence>
 
         <Toaster toasts={toasts} onDismiss={dismissToast}/>

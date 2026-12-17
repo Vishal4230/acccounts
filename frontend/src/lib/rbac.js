@@ -1,5 +1,9 @@
 export const APP_SECTIONS = {
   DASHBOARD: "dashboard",
+  LOAN_MANAGEMENT: "loan-management",
+  DUE_TRACKER: "due-tracker",
+  COLLECTIONS: "collections",
+  REPORTS: "reports",
   INCENTIVE: "incentive",
   REQUEST: "request",
   USERS: "users",
@@ -95,9 +99,10 @@ export const ROLE_RBAC_CONFIG = {
     dashboardTitle: "Command Dashboard",
     sections: [
       APP_SECTIONS.DASHBOARD,
-      APP_SECTIONS.INCENTIVE,
-      APP_SECTIONS.USERS,
-      APP_SECTIONS.SETTINGS,
+      APP_SECTIONS.LOAN_MANAGEMENT,
+      APP_SECTIONS.DUE_TRACKER,
+      APP_SECTIONS.COLLECTIONS,
+      APP_SECTIONS.REPORTS,
     ],
     canCreateIncentive: true,
     canEditIncentive: true,
@@ -116,10 +121,34 @@ export const ROUTE_SECTION_META = {
     label: "Dashboard",
     path: "/dashboard",
   },
+  [APP_SECTIONS.LOAN_MANAGEMENT]: {
+    id: APP_SECTIONS.LOAN_MANAGEMENT,
+    label: "Loan Management",
+    path: "/loan-management",
+    allowedRoles: ["Admin"],
+  },
+  [APP_SECTIONS.DUE_TRACKER]: {
+    id: APP_SECTIONS.DUE_TRACKER,
+    label: "Due Tracker",
+    path: "/due-tracker",
+    allowedRoles: ["Admin"],
+  },
+  [APP_SECTIONS.COLLECTIONS]: {
+    id: APP_SECTIONS.COLLECTIONS,
+    label: "Collections",
+    path: "/collections",
+    allowedRoles: ["Admin"],
+  },
+  [APP_SECTIONS.REPORTS]: {
+    id: APP_SECTIONS.REPORTS,
+    label: "Reports",
+    path: "/reports",
+    allowedRoles: ["Admin"],
+  },
   [APP_SECTIONS.INCENTIVE]: {
     id: APP_SECTIONS.INCENTIVE,
-    label: "Incentive",
-    path: "/incentive",
+    label: "Add Client",
+    path: "/add-client",
     allowedRoles: ["User", "Partner", "MD", "Accounts", "Admin"],
   },
   [APP_SECTIONS.REQUEST]: {
@@ -277,9 +306,26 @@ export function parseAppRoute(pathname) {
       path: ROLE_RBAC_CONFIG[ownerRole].dashboardPath,
     };
   }
-  if (lower === "/incentive" || lower === "/incentives") {
-    const meta = ROUTE_SECTION_META[APP_SECTIONS.INCENTIVE];
-    return { kind: "section", ...meta, section: APP_SECTIONS.INCENTIVE };
+  if (
+    lower === "/loan-management" ||
+    lower === "/add-client" ||
+    lower === "/incentive" ||
+    lower === "/incentives"
+  ) {
+    const meta = ROUTE_SECTION_META[APP_SECTIONS.LOAN_MANAGEMENT];
+    return { kind: "section", ...meta, section: APP_SECTIONS.LOAN_MANAGEMENT };
+  }
+  if (lower === "/due-tracker") {
+    const meta = ROUTE_SECTION_META[APP_SECTIONS.DUE_TRACKER];
+    return { kind: "section", ...meta, section: APP_SECTIONS.DUE_TRACKER };
+  }
+  if (lower === "/collections") {
+    const meta = ROUTE_SECTION_META[APP_SECTIONS.COLLECTIONS];
+    return { kind: "section", ...meta, section: APP_SECTIONS.COLLECTIONS };
+  }
+  if (lower === "/reports") {
+    const meta = ROUTE_SECTION_META[APP_SECTIONS.REPORTS];
+    return { kind: "section", ...meta, section: APP_SECTIONS.REPORTS };
   }
   if (
     lower === "/my-requests" ||
